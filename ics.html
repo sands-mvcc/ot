@@ -1,1747 +1,1669 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ICS Automated Bottle Filling & Capping Simulator</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
-            color: white;
-            overflow-x: hidden;
-        }
-
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-
-        .header {
-            text-align: center;
-            margin-bottom: 30px;
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            border-radius: 15px;
-            padding: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-        }
-
-        .header h1 {
-            font-size: 2.5em;
-            margin-bottom: 10px;
-            background: linear-gradient(45deg, #ffd700, #ffed4e);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .main-content {
-            display: grid;
-            grid-template-columns: 1fr 400px;
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-
-        .simulation-area {
-            background: rgba(255, 255, 255, 0.95);
-            border-radius: 15px;
-            padding: 20px;
-            color: #333;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-            border: 2px solid rgba(255, 255, 255, 0.3);
-        }
-
-        .control-panel {
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            border-radius: 15px;
-            padding: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-        }
-
-        .conveyor {
-            width: 100%;
-            height: 80px;
-            background: linear-gradient(to right, #666, #888, #666);
-            border-radius: 10px;
-            position: relative;
-            margin: 20px 0;
-            border: 3px solid #333;
-            overflow: visible;
-        }
-
-        .conveyor::before {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 0;
-            right: 0;
-            height: 2px;
-            background: repeating-linear-gradient(
-                to right,
-                #fff 0px, #fff 20px,
-                transparent 20px, transparent 40px
-            );
-            animation: none;
-        }
-
-        .conveyor-forward::before {
-            animation: conveyorMoveForward var(--conveyor-speed, 2s) linear infinite;
-        }
-
-        .conveyor-reverse::before {
-            animation: conveyorMoveReverse var(--conveyor-speed, 2s) linear infinite;
-        }
-
-        .conveyor-stopped::before {
-            animation: none;
-        }
-
-        @keyframes conveyorMoveForward {
-            0% { transform: translateX(-40px); }
-            100% { transform: translateX(0); }
-        }
-
-        @keyframes conveyorMoveReverse {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-40px); }
-        }
-
-        .conveyor-controls {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 10px;
-            padding: 15px;
-            margin-top: 15px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-        }
-
-        .speed-control {
-            margin: 15px 0;
-        }
-
-        .speed-slider {
-            width: 100%;
-            height: 8px;
-            border-radius: 4px;
-            background: rgba(255, 255, 255, 0.2);
-            outline: none;
-            -webkit-appearance: none;
-            appearance: none;
-        }
-
-        .speed-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: #ffd700;
-            cursor: pointer;
-            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
-        }
-
-        .speed-slider::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: #ffd700;
-            cursor: pointer;
-            border: none;
-            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
-        }
-
-        .direction-controls {
-            display: flex;
-            gap: 10px;
-            margin: 10px 0;
-        }
-
-        .direction-btn {
-            flex: 1;
-            padding: 10px;
-            border: none;
-            border-radius: 6px;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-
-        .direction-btn.forward {
-            background: linear-gradient(45deg, #4CAF50, #45a049);
-            color: white;
-        }
-
-        .direction-btn.reverse {
-            background: linear-gradient(45deg, #ff9800, #f57c00);
-            color: white;
-        }
-
-        .direction-btn.stop {
-            background: linear-gradient(45deg, #f44336, #d32f2f);
-            color: white;
-        }
-
-        .direction-btn.active {
-            transform: scale(0.95);
-            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.3);
-        }
-
-        .direction-btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        .vfd-display {
-            background: #000;
-            color: #00ff00;
-            padding: 10px;
-            border-radius: 6px;
-            font-family: 'Courier New', monospace;
-            font-size: 12px;
-            margin: 10px 0;
-            border: 2px solid #333;
-        }
-
-        .status-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin: 10px 0;
-        }
-
-        .status-item {
-            display: flex;
-            align-items: center;
-            font-size: 12px;
-        }
-
-        .bottle {
-            width: 40px;
-            height: 60px;
-            background: linear-gradient(to bottom, transparent 0%, transparent 40%, #4a90e2 40%, #4a90e2 100%);
-            border: 2px solid #333;
-            border-radius: 5px 5px 8px 8px;
-            position: absolute;
-            top: 10px;
-            transition: none; /* Remove transition for physics-based movement */
-            z-index: 10;
-        }
-
-        .bottle-multiple {
-            opacity: 0.9;
-        }
-
-        .bottle.stopped {
-            transition: all 0.5s ease; /* Add transition when stopped for positioning */
-        }
-
-        .station-marker {
-            position: absolute;
-            top: -10px;
-            width: 2px;
-            height: 100px;
-            background: rgba(255, 215, 0, 0.5);
-            border-left: 2px dashed #ffd700;
-        }
-
-        .bottle.filled {
-            background: linear-gradient(to bottom, transparent 0%, transparent 20%, #ff6b35 20%, #ff6b35 100%);
-        }
-
-        .bottle.capped {
-            background: linear-gradient(to bottom, #8b4513 0%, #8b4513 15%, transparent 15%, transparent 20%, #ff6b35 20%, #ff6b35 100%);
-        }
-
-        .station {
-            position: relative;
-            height: 120px;
-            margin: 20px 0;
-            background: rgba(200, 200, 200, 0.3);
-            border-radius: 10px;
-            padding: 20px;
-            border: 2px dashed #666;
-        }
-
-        .filling-station {
-            background: rgba(100, 200, 255, 0.2);
-        }
-
-        .capping-station {
-            background: rgba(255, 200, 100, 0.2);
-        }
-
-        .nozzle {
-            width: 20px;
-            height: 40px;
-            background: #666;
-            position: absolute;
-            top: -20px;
-            left: 50%;
-            transform: translateX(-50%);
-            border-radius: 0 0 10px 10px;
-        }
-
-        .liquid-stream {
-            width: 4px;
-            height: 0;
-            background: #ff6b35;
-            position: absolute;
-            top: 40px;
-            left: 50%;
-            transform: translateX(-50%);
-            transition: height 0.3s ease;
-        }
-
-        .liquid-stream.active {
-            height: 60px;
-        }
-
-        .capping-arm {
-            width: 60px;
-            height: 20px;
-            background: #888;
-            position: absolute;
-            top: -10px;
-            left: 50%;
-            transform: translateX(-50%);
-            border-radius: 10px;
-            transition: top 0.5s ease;
-        }
-
-        .capping-arm.active {
-            top: 20px;
-        }
-
-        .sensor {
-            width: 15px;
-            height: 15px;
-            border-radius: 50%;
-            position: absolute;
-            background: #ff0000;
-            transition: background-color 0.3s ease;
-        }
-
-        .sensor.active {
-            background: #00ff00;
-            box-shadow: 0 0 15px #00ff00;
-        }
-
-        .control-group {
-            margin-bottom: 20px;
-            background: rgba(255, 255, 255, 0.1);
-            padding: 15px;
-            border-radius: 10px;
-        }
-
-        .control-group h3 {
-            margin-bottom: 10px;
-            color: #ffd700;
-        }
-
-        .btn {
-            background: linear-gradient(45deg, #4CAF50, #45a049);
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            margin: 5px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: bold;
-            transition: all 0.3s ease;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-        }
-
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-        }
-
-        .btn.stop {
-            background: linear-gradient(45deg, #f44336, #d32f2f);
-        }
-
-        .btn.emergency {
-            background: linear-gradient(45deg, #ff9800, #f57c00);
-            animation: pulse 1.5s infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-        }
-
-        .status-indicator {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            margin-right: 8px;
-            background: #ff0000;
-        }
-
-        .status-indicator.active {
-            background: #00ff00;
-            box-shadow: 0 0 10px #00ff00;
-        }
-
-        .monitor {
-            background: #000;
-            color: #00ff00;
-            padding: 15px;
-            border-radius: 8px;
-            font-family: 'Courier New', monospace;
-            font-size: 12px;
-            height: 150px;
-            overflow-y: auto;
-            border: 2px solid #333;
-        }
-
-        .plc-section {
-            background: rgba(255, 255, 255, 0.05);
-            padding: 15px;
-            border-radius: 10px;
-            margin-top: 15px;
-        }
-
-        .ladder-logic {
-            background: #f0f0f0;
-            color: #333;
-            padding: 15px;
-            border-radius: 8px;
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
-            margin-top: 10px;
-            border: 2px solid #ddd;
-        }
-
-        .teaching-panel {
-            grid-column: 1 / -1;
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            border-radius: 15px;
-            padding: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-        }
-
-        .concept-tabs {
-            display: flex;
-            margin-bottom: 20px;
-            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
-        }
-
-        .tab {
-            padding: 12px 20px;
-            cursor: pointer;
-            border-radius: 8px 8px 0 0;
-            margin-right: 5px;
-            background: rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
-        }
-
-        .tab.active {
-            background: rgba(255, 255, 255, 0.2);
-            border-bottom: 3px solid #ffd700;
-        }
-
-        .tab-content {
-            display: none;
-        }
-
-        .tab-content.active {
-            display: block;
-        }
-
-        .responsive-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 15px;
-            margin-top: 20px;
-        }
-
-        .info-card {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 15px;
-            border-radius: 10px;
-            border-left: 4px solid #ffd700;
-        }
-
-        @media (max-width: 768px) {
-            .main-content {
-                grid-template-columns: 1fr;
-            }
-            
-            .header h1 {
-                font-size: 1.8em;
-            }
-        }
-
-        .progress-bar {
-            width: 100%;
-            height: 8px;
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 4px;
-            overflow: hidden;
-            margin-top: 10px;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #4CAF50, #45a049);
-            width: 0%;
-            transition: width 0.3s ease;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ICS Bottle Filling &amp; Capping Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E2E5E9; --panel:#F5F6F8; --panel2:#ECEEF1; --ink:#1C2630; --muted:#56626E; --line:#C5CBD2;
+  --navy:#0047AB; --navy-ink:#0047AB; --green:#00a86b; --amber:#B97F00; --red:#C8102E;
+  --wire:#8A949E; --live:#00a86b; --chip:#DDE2E7;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151A20; --panel:#1E252D; --panel2:#252D36; --ink:#E3E8ED; --muted:#98A4B0; --line:#35404B;
+    --navy:#2F6FD6; --navy-ink:#86AEF2; --green:#1DBF86; --amber:#E2AA33; --red:#EE5468;
+    --wire:#5F6B77; --live:#22CC8F; --chip:#2E3742;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151A20; --panel:#1E252D; --panel2:#252D36; --ink:#E3E8ED; --muted:#98A4B0; --line:#35404B;
+  --navy:#2F6FD6; --navy-ink:#86AEF2; --green:#1DBF86; --amber:#E2AA33; --red:#EE5468;
+  --wire:#5F6B77; --live:#22CC8F; --chip:#2E3742;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.wrap{max-width:1500px;margin:0 auto;padding:14px 16px 40px}
+.cond{font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif}
+.num{font-variant-numeric:tabular-nums}
+
+/* top bar */
+header.top{display:flex;align-items:flex-end;gap:14px 20px;flex-wrap:wrap;padding:4px 0 14px;border-bottom:2px solid var(--navy);margin-bottom:14px}
+.brand h1{margin:0;font:600 30px/1.05 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.2px}
+.brand p{margin:4px 0 0;color:var(--muted);font-size:14px;max-width:62ch}
+.top .sp{flex:1}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tools .lbl{font-size:13px;color:var(--muted);margin-right:-4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:transparent;font:600 14px 'Barlow Condensed',sans-serif;padding:6px 12px;cursor:pointer;min-width:40px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--navy)}
+.btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* layout */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+@media (max-width:1120px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.scene-card{padding:10px}
+.scene-wrap{overflow-x:auto;border-radius:7px;-webkit-overflow-scrolling:touch}
+#scene{display:block;width:100%;min-width:860px;aspect-ratio:1280/470;cursor:crosshair;border-radius:7px;touch-action:manipulation}
+.scene-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 2px 0;font-size:13px;color:var(--muted)}
+.scene-bar label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+
+.status{display:grid;grid-template-columns:2.2fr repeat(6,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:10px}
+@media (max-width:900px){.status{grid-template-columns:repeat(2,1fr)}}
+.status>div{background:var(--panel2);padding:7px 11px}
+.status .k{font-size:12.5px;color:var(--muted)}
+.status .v{font:600 21px/1.15 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.status .state .v{display:flex;align-items:center;gap:8px;font-size:19px}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--wire);flex:0 0 auto}
+.dot.g{background:var(--green)}.dot.a{background:var(--amber)}.dot.r{background:var(--red)}
+
+.inspector{margin-top:10px;padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px}
+.inspector h3{margin:0;font:600 19px 'Barlow Condensed',sans-serif;grid-column:1/-1}
+.inspector .meta{grid-column:1/-1;color:var(--muted);font-size:13.5px}
+.inspector p{grid-column:1/-1;margin:2px 0 4px;max-width:90ch}
+.inspector .live{grid-column:1/-1;font:600 16px 'Barlow Condensed',sans-serif;color:var(--navy-ink)}
+.inspector.empty{color:var(--muted)}
+
+/* HMI panel */
+.hmi{padding:14px}
+.hmi h2{margin:0 0 2px;font:600 20px 'Barlow Condensed',sans-serif}
+.hmi .sub{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.hmi section{padding:12px 0;border-top:1px solid var(--line)}
+.hmi section:first-of-type{border-top:0;padding-top:4px}
+.hmi h3{margin:0 0 8px;font:600 16px 'Barlow Condensed',sans-serif;color:var(--muted)}
+.pbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.pbw{display:flex;flex-direction:column;align-items:center;gap:5px;font:600 13px 'Barlow Condensed',sans-serif}
+.pb{appearance:none;border:0;width:56px;height:56px;border-radius:50%;cursor:pointer;color:#fff;font:700 12px 'Barlow Condensed',sans-serif;
+  box-shadow:inset 0 -5px 0 rgba(0,0,0,.28),inset 0 3px 3px rgba(255,255,255,.35),0 0 0 4px #9aa3ab,0 0 0 6px #6c757d;transition:transform .06s}
+.pb:active,.pb.down{transform:translateY(2px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.28),0 0 0 4px #9aa3ab,0 0 0 6px #6c757d}
+.pb.start{background:radial-gradient(circle at 38% 30%,#4ee2a6,#00a86b 55%,#00704a)}
+.pb.stop{background:radial-gradient(circle at 38% 30%,#ff7b8c,#c8102e 55%,#86081d)}
+.pb.reset{background:radial-gradient(circle at 38% 30%,#6ea2ff,#0047AB 55%,#002d70)}
+.estop-ring{width:66px;height:66px;border-radius:50%;background:radial-gradient(circle,#ffd21f 60%,#d8a800);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.pb.estop{width:48px;height:48px;background:radial-gradient(circle at 38% 30%,#ff6b6b,#d0021b 55%,#7d0010);box-shadow:inset 0 -5px 0 rgba(0,0,0,.35),inset 0 3px 3px rgba(255,255,255,.35),0 4px 0 #5c000c}
+.pb.estop[aria-pressed="true"]{transform:translateY(4px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.35),0 0 0 #5c000c;filter:saturate(.8) brightness(.85)}
+.selector{display:flex;align-items:center;gap:10px}
+.selector .seg{flex:1}
+.selector .seg button{flex:1}
+.sp-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-bottom:10px;align-items:center}
+.sp-row label{font-size:14px}
+.sp-row output{font:600 18px 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;text-align:right}
+.sp-row output.bad{color:var(--red)}
+.sp-row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--navy)}
+.sp-row .hint{grid-column:1/-1;font-size:12px;color:var(--muted)}
+select.inp{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.manual{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.manual .btn{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px}
+.manual .btn .ind{width:10px;height:10px;border-radius:50%;background:var(--chip);border:1px solid var(--line)}
+.manual .btn.on .ind{background:var(--green);border-color:var(--green)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+
+/* tabs */
+.tabs{margin-top:14px}
+.tablist{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:0 8px}
+.tablist button{border:0;background:transparent;padding:11px 14px 9px;font:600 16px 'Barlow Condensed',sans-serif;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tablist button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--navy)}
+.tablist .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--red);color:#fff;font-size:12px;line-height:18px;text-align:center}
+.tablist .badge:empty{display:none}
+.panel{padding:16px 18px}
+.panel[hidden]{display:none}
+.panel h3{margin:0 0 6px;font:600 20px 'Barlow Condensed',sans-serif}
+.panel .lead{margin:0 0 14px;color:var(--muted);max-width:85ch}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+
+/* ladder */
+.ladder{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:4px 12px}
+.rung{padding:8px 0 10px;border-bottom:1px dashed var(--line);min-width:760px}
+.rung:last-child{border-bottom:0}
+.rung .cm{font-size:13px;color:var(--muted);margin:0 0 4px 44px}
+.rung .rr{display:flex;align-items:center}
+.rung .rn{width:44px;font:600 14px 'Barlow Condensed',sans-serif;color:var(--muted);flex:0 0 auto}
+.rail{width:3px;align-self:stretch;background:var(--live);border-radius:2px;min-height:42px}
+.rail.r{background:var(--wire)}
+.el{display:flex;flex-direction:column;align-items:center;flex:0 0 auto}
+.el .tg{font:600 12.5px 'Barlow Condensed',sans-serif;white-space:nowrap;height:17px}
+.el .tv{font:500 11.5px 'Barlow Condensed',sans-serif;color:var(--muted);height:15px;font-variant-numeric:tabular-nums}
+.el svg{width:84px;height:26px;display:block}
+.el svg line,.el svg path{stroke:var(--wire);stroke-width:2;fill:none}
+.el svg text{fill:var(--muted);font:700 11px 'Barlow Condensed',sans-serif}
+.el svg .fc{fill:transparent;stroke:none}
+.el.pw svg .in{stroke:var(--live)}
+.el.po svg .out{stroke:var(--live)}
+.el.cl svg .bar{stroke:var(--live);stroke-width:2.6}
+.el.cl svg .fc{fill:var(--live);opacity:.22}
+.el.cl svg text{fill:var(--live)}
+.el.cmp .box{border:2px solid var(--wire);border-radius:4px;padding:1px 8px;font:600 12.5px 'Barlow Condensed',sans-serif;white-space:nowrap;margin:0 6px}
+.el.cmp .wrapc{display:flex;align-items:center}
+.el.cmp .st{width:16px;height:2px;background:var(--wire)}
+.el.cmp.pw .st.i{background:var(--live)} .el.cmp.po .st.o{background:var(--live)}
+.el.cmp.cl .box{border-color:var(--live)}
+.branch{display:flex;flex-direction:column;gap:2px;border-left:2px solid var(--wire);border-right:2px solid var(--wire);padding:0;margin:0 2px}
+.branch.pw{border-left-color:var(--live)} .branch.po{border-right-color:var(--live)}
+.branch .br{display:flex}
+.wire{flex:1;height:2px;background:var(--wire);min-width:14px}
+.wire.on{background:var(--live)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:10px 0 0}
+.legend span::before{content:"";display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle;background:var(--live)}
+.legend span.off::before{background:var(--wire)}
+
+/* tables */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 14px 'Barlow Condensed',sans-serif;color:var(--muted);background:var(--panel2);position:sticky;top:0}
+td.c{font-family:'Barlow Condensed',sans-serif;font-weight:600}
+td.d{white-space:normal;min-width:220px;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+.chip{display:inline-block;min-width:38px;text-align:center;padding:0 7px;border-radius:5px;font:600 12.5px/20px 'Barlow Condensed',sans-serif;background:var(--chip);color:var(--muted)}
+.chip.on{background:var(--green);color:#fff}
+.vnum{font:600 14px 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.grp td{background:var(--panel2);font:600 13px 'Barlow Condensed',sans-serif;color:var(--navy-ink)}
+
+/* alarms */
+.al-hi td:first-child{box-shadow:inset 4px 0 0 var(--red)}
+.al-me td:first-child{box-shadow:inset 4px 0 0 var(--amber)}
+.al-lo td:first-child{box-shadow:inset 4px 0 0 var(--wire)}
+.al-unack.al-act td{animation:blink 1s steps(2,start) infinite}
+@keyframes blink{50%{background:color-mix(in srgb,var(--red) 14%,transparent)}}
+.empty-msg{padding:14px;color:var(--muted)}
+.log{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;font-size:13.5px}
+.log div{padding:5px 10px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:52px 74px 1fr;gap:8px}
+.log div:last-child{border-bottom:0}
+.log .t{font:600 13px 'Barlow Condensed',sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}
+.log .c{font:600 13px 'Barlow Condensed',sans-serif}
+.log .sec .c{color:var(--red)} .log .alarm .c{color:var(--amber)} .log .op .c{color:var(--navy-ink)} .log .sys .c{color:var(--muted)}
+
+/* trends */
+#trend{width:100%;height:260px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.tkeys{display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;margin-top:8px}
+.tkeys i{display:inline-block;width:16px;height:3px;margin-right:6px;vertical-align:middle;border-radius:2px}
+
+/* lab */
+.lab h4{margin:0 0 6px;font:600 17px 'Barlow Condensed',sans-serif}
+.tog{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:var(--panel2);cursor:pointer}
+.tog input{margin-top:4px;accent-color:var(--navy);width:16px;height:16px;flex:0 0 auto}
+.tog b{font-weight:600;display:block}
+.tog small{color:var(--muted);font-size:13px;display:block;line-height:1.35}
+.atk{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:var(--panel2)}
+.atk small{display:block;color:var(--muted);font-size:13px;line-height:1.35}
+.atk .btn{flex:0 0 auto;border-color:var(--red);color:var(--red)}
+.atk .btn:hover{background:var(--red);color:#fff}
+.mystery{margin-top:14px;padding:12px;border:2px dashed var(--navy);border-radius:10px}
+.fb{margin-top:8px;padding:8px 10px;border-radius:7px;font-size:14px}
+.fb.ok{background:color-mix(in srgb,var(--green) 16%,transparent)}
+.fb.no{background:color-mix(in srgb,var(--red) 13%,transparent)}
+.fb:empty{display:none}
+
+/* learn */
+.learn ol.seq{padding-left:22px;margin:0 0 10px;max-width:80ch}
+.learn ol.seq li{margin-bottom:6px}
+.learn p{max-width:80ch}
+details.acc{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:var(--panel2)}
+details.acc summary{cursor:pointer;padding:10px 14px;font:600 17px 'Barlow Condensed',sans-serif}
+details.acc .in{padding:0 16px 12px}
+.purdue{display:grid;gap:4px;margin:6px 0}
+.purdue div{display:grid;grid-template-columns:86px 1fr;gap:10px;padding:6px 10px;border-radius:6px;background:var(--panel)}
+.purdue b{font-family:'Barlow Condensed',sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.flip{perspective:800px;height:132px;cursor:pointer;border:0;padding:0;background:none;text-align:left}
+.flip .fi{position:relative;width:100%;height:100%;transition:transform .45s;transform-style:preserve-3d}
+.flip[aria-pressed="true"] .fi{transform:rotateY(180deg)}
+.flip .f,.flip .b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:9px;padding:12px;border:1px solid var(--line);display:flex;align-items:center}
+.flip .f{background:var(--panel);font:600 20px 'Barlow Condensed',sans-serif;justify-content:center;text-align:center;border-top:4px solid var(--navy)}
+.flip .b{background:var(--panel);transform:rotateY(180deg);font-size:13.5px;line-height:1.4;border-top:4px solid var(--green)}
+.quiz .q{padding:12px 14px;border:1px solid var(--line);border-radius:9px;margin-bottom:10px;background:var(--panel2)}
+.quiz .q p{margin:0 0 8px;font-weight:600}
+.quiz label{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer}
+.quiz input{accent-color:var(--navy);margin-top:5px}
+.score{font:600 20px 'Barlow Condensed',sans-serif;margin-left:10px}
+@media (prefers-reduced-motion: reduce){.flip .fi{transition:none}.al-unack.al-act td{animation:none}}
+</style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>🏭 ICS Automated Bottle Filling & Capping Simulator</h1>
-            <p>Interactive Learning Environment for Industrial Control Systems</p>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Bottle filling &amp; capping line</h1>
+      <p>An ICS process simulator: field devices, a PLC running ladder logic, an operator HMI, alarms, and the network that ties them together.</p>
+    </div>
+    <div class="sp"></div>
+    <div class="tools">
+      <span class="lbl">Sim speed</span>
+      <div class="seg" id="simSpeed">
+        <button data-v="0" aria-pressed="false" title="Pause">Pause</button>
+        <button data-v="1" aria-pressed="true">1×</button>
+        <button data-v="2" aria-pressed="false">2×</button>
+        <button data-v="4" aria-pressed="false">4×</button>
+      </div>
+      <button class="btn" id="themeBtn" aria-label="Toggle dark mode">Dark mode</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card scene-card">
+        <div class="scene-wrap"><canvas id="scene" aria-label="Animated side view of the bottling line. Click a device to inspect it." role="img"></canvas></div>
+        <div class="scene-bar">
+          <span>Click any device to inspect its tag, address and live value.</span>
+          <span class="row">
+            <label><input type="checkbox" id="showTags" checked> Show tag labels</label>
+            <label><input type="checkbox" id="infeed" checked> Bottle infeed</label>
+          </span>
         </div>
-
-        <div class="main-content">
-            <div class="simulation-area">
-                <h2>Production Line Simulation</h2>
-                
-                <!-- Conveyor Belt -->
-                <div class="conveyor" id="conveyor">
-                    <!-- Station Markers -->
-                    <div class="station-marker" style="left: 100px;" title="Loading Position"></div>
-                    <div class="station-marker" style="left: 300px;" title="Filling Station"></div>
-                    <div class="station-marker" style="left: 500px;" title="Capping Station"></div>
-                    <div class="station-marker" style="left: 700px;" title="Exit Position"></div>
-                    
-                    <!-- Bottles -->
-                    <div class="bottle" id="bottle1" data-bottle-id="1"></div>
-                    <div class="bottle bottle-multiple" id="bottle2" data-bottle-id="2"></div>
-                    <div class="bottle bottle-multiple" id="bottle3" data-bottle-id="3"></div>
-                </div>
-
-                <!-- Filling Station -->
-                <div class="station filling-station">
-                    <h3>Filling Station</h3>
-                    <div class="nozzle">
-                        <div class="liquid-stream" id="liquidStream"></div>
-                    </div>
-                    <div class="sensor" id="bottleSensor" style="left: 10px; top: 30px;"></div>
-                    <div class="sensor" id="levelSensor" style="right: 10px; top: 30px;"></div>
-                    <span style="position: absolute; bottom: 5px; left: 10px; font-size: 11px;">Bottle Sensor</span>
-                    <span style="position: absolute; bottom: 5px; right: 10px; font-size: 11px;">Level Sensor</span>
-                </div>
-
-                <!-- Capping Station -->
-                <div class="station capping-station">
-                    <h3>Capping Station</h3>
-                    <div class="capping-arm" id="cappingArm"></div>
-                    <div class="sensor" id="capSensor" style="left: 10px; top: 30px;"></div>
-                    <span style="position: absolute; bottom: 5px; left: 10px; font-size: 11px;">Cap Sensor</span>
-                </div>
-
-                <div class="plc-section">
-                    <h3>🔧 PLC Logic Monitor</h3>
-                    <div class="ladder-logic" id="ladderLogic">
-                        Current State: IDLE
-                        <br>Step 1: Wait for bottle presence
-                        <br>Step 2: Activate filling valve
-                        <br>Step 3: Monitor fill level
-                        <br>Step 4: Move to capping
-                        <br>Step 5: Apply cap and verify
-                        <br>Step 6: Advance conveyor
-                    </div>
-                </div>
-            </div>
-
-            <div class="control-panel">
-                <h2>🎛️ Control Panel</h2>
-
-                <div class="control-group">
-                    <h3>System Control</h3>
-                    <button class="btn" onclick="startCycle()">▶️ Start Cycle</button>
-                    <button class="btn stop" onclick="stopCycle()">⏹️ Stop</button>
-                    <button class="btn emergency" onclick="emergencyStop()">🚨 E-Stop</button>
-                </div>
-
-                <div class="control-group">
-                    <h3>🔄 Conveyor Control (VFD)</h3>
-                    <div class="conveyor-controls">
-                        <div class="vfd-display" id="vfdDisplay">
-                            FREQ: 50.0 Hz | SPD: 0 RPM
-                            DIR: STOP | STATUS: READY
-                        </div>
-                        
-                        <div class="speed-control">
-                            <label>Speed Control: <span id="speedValue">50</span>%</label>
-                            <input type="range" class="speed-slider" id="speedSlider" 
-                                   min="0" max="100" value="50" 
-                                   onchange="updateConveyorSpeed(this.value)">
-                        </div>
-                        
-                        <div class="direction-controls">
-                            <button class="direction-btn forward" id="forwardBtn" 
-                                    onclick="setConveyorDirection('forward')">
-                                ▶️ FWD
-                            </button>
-                            <button class="direction-btn stop active" id="stopBtn" 
-                                    onclick="setConveyorDirection('stop')">
-                                ⏹️ STOP
-                            </button>
-                            <button class="direction-btn reverse" id="reverseBtn" 
-                                    onclick="setConveyorDirection('reverse')">
-                                ◀️ REV
-                            </button>
-                        </div>
-                        
-                        <div class="status-grid">
-                            <div class="status-item">
-                                <span class="status-indicator" id="motorStatus"></span>Motor Ready
-                            </div>
-                            <div class="status-item">
-                                <span class="status-indicator" id="vfdStatus"></span>VFD Online
-                            </div>
-                            <div class="status-item">
-                                <span class="status-indicator" id="directionStatus"></span>Direction Lock
-                            </div>
-                            <div class="status-item">
-                                <span class="status-indicator" id="speedStatus"></span>At Speed
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="control-group">
-                    <h3>Manual Override</h3>
-                    <button class="btn" onclick="moveConveyor()">🔄 Advance Position</button>
-                    <button class="btn" onclick="toggleFilling()">💧 Toggle Filling</button>
-                    <button class="btn" onclick="toggleCapping()">🔧 Toggle Capping</button>
-                </div>
-
-                <div class="control-group">
-                    <h3>📊 System Status</h3>
-                    <div>
-                        <span class="status-indicator" id="powerStatus"></span>System Power
-                    </div>
-                    <div>
-                        <span class="status-indicator" id="conveyorStatus"></span>Conveyor Motor
-                    </div>
-                    <div>
-                        <span class="status-indicator" id="fillingStatus"></span>Filling Valve
-                    </div>
-                    <div>
-                        <span class="status-indicator" id="cappingStatus"></span>Capping Unit
-                    </div>
-                    <div style="margin-top: 10px;">
-                        Bottles Processed: <span id="bottleCount">0</span>
-                        <div class="progress-bar">
-                            <div class="progress-fill" id="progressFill"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="control-group">
-                    <h3>🖥️ HMI Monitor</h3>
-                    <div class="monitor" id="monitor">
-                        [00:00:00] System Initialized
-                        <br>[00:00:00] Waiting for operator input...
-                    </div>
-                </div>
-            </div>
+        <div class="status" aria-live="polite">
+          <div class="state"><div class="k">Line state (HMI)</div><div class="v"><span class="dot" id="stDot"></span><span id="stTxt">Stopped</span></div></div>
+          <div><div class="k">Bottles/min</div><div class="v" id="stBpm">0.0</div></div>
+          <div><div class="k">Good</div><div class="v" id="stGood">0</div></div>
+          <div><div class="k">Rejected</div><div class="v" id="stRej">0</div></div>
+          <div><div class="k">Defects shipped</div><div class="v" id="stEsc">0</div></div>
+          <div><div class="k">Last fill</div><div class="v" id="stFill">–</div></div>
+          <div><div class="k">Tank T-101</div><div class="v" id="stTank">0%</div></div>
         </div>
-
-        <div class="teaching-panel">
-            <h2>📚 Educational Content</h2>
-            
-            <div class="concept-tabs">
-                <div class="tab active" onclick="showTab('sensors')">Sensors & Inputs</div>
-                <div class="tab" onclick="showTab('actuators')">Actuators & Outputs</div>
-                <div class="tab" onclick="showTab('logic')">Control Logic</div>
-                <div class="tab" onclick="showTab('safety')">Safety Systems</div>
-                <div class="tab" onclick="showTab('cyber')">Cybersecurity</div>
-            </div>
-
-            <div id="sensors" class="tab-content active">
-                <h3>🔍 Sensors as Digital/Analog Inputs</h3>
-                <div class="responsive-grid">
-                    <div class="info-card">
-                        <h4>Bottle Presence Sensor</h4>
-                        <p><strong>Type:</strong> Digital Input (Photoelectric)</p>
-                        <p><strong>Function:</strong> Detects when bottle is positioned under filling nozzle</p>
-                        <p><strong>Signal:</strong> 0V (No bottle) / 24V (Bottle present)</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Level Sensor</h4>
-                        <p><strong>Type:</strong> Analog Input (Ultrasonic/Optical)</p>
-                        <p><strong>Function:</strong> Monitors liquid level during filling</p>
-                        <p><strong>Signal:</strong> 4-20mA (proportional to fill level)</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Cap Presence Sensor</h4>
-                        <p><strong>Type:</strong> Digital Input (Proximity)</p>
-                        <p><strong>Function:</strong> Confirms cap placement success</p>
-                        <p><strong>Signal:</strong> High/Low logic state</p>
-                    </div>
-                </div>
-            </div>
-
-            <div id="actuators" class="tab-content">
-                <h3>⚙️ Actuators as Digital/Analog Outputs</h3>
-                <div class="responsive-grid">
-                    <div class="info-card">
-                        <h4>Filling Valve</h4>
-                        <p><strong>Type:</strong> Analog Output</p>
-                        <p><strong>Function:</strong> Controls liquid flow rate and volume</p>
-                        <p><strong>Control:</strong> PWM signal or 4-20mA for valve position</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Conveyor Motor + VFD</h4>
-                        <p><strong>Type:</strong> Analog Output (Variable Frequency Drive)</p>
-                        <p><strong>Function:</strong> Variable speed control with direction</p>
-                        <p><strong>Control:</strong> 0-10V or 4-20mA for speed, Digital for direction</p>
-                        <p><strong>Features:</strong> Ramp up/down, emergency stop, feedback</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Capping Arm Actuator</h4>
-                        <p><strong>Type:</strong> Digital Output</p>
-                        <p><strong>Function:</strong> Pneumatic/servo motor for cap placement</p>
-                        <p><strong>Control:</strong> Extend/Retract commands</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>VFD Parameters</h4>
-                        <p><strong>Speed Range:</strong> 0-100% (0-60Hz typical)</p>
-                        <p><strong>Direction:</strong> Forward/Reverse via logic signals</p>
-                        <p><strong>Safety:</strong> Must stop before direction change</p>
-                        <p><strong>Feedback:</strong> Speed confirmation, fault monitoring</p>
-                    </div>
-                </div>
-            </div>
-
-            <div id="logic" class="tab-content">
-                <h3>🧠 State-Based Control Logic</h3>
-                <div class="responsive-grid">
-                    <div class="info-card">
-                        <h4>Sequential Control</h4>
-                        <p>Process follows strict sequence: Wait → Fill → Cap → Move → Repeat</p>
-                        <p>Each step has entry conditions and completion criteria</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Feedback Loops</h4>
-                        <p>Sensors provide real-time feedback to PLC</p>
-                        <p>System adjusts based on actual vs. expected conditions</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Timing Control</h4>
-                        <p>Critical for synchronization between stations</p>
-                        <p>Prevents overflow, ensures quality, optimizes throughput</p>
-                    </div>
-                </div>
-            </div>
-
-            <div id="safety" class="tab-content">
-                <h3>🛡️ Safety Systems & Fail-Safe Design</h3>
-                <div class="responsive-grid">
-                    <div class="info-card">
-                        <h4>Emergency Stop</h4>
-                        <p>Immediately halts all operations</p>
-                        <p>Safety-rated circuits with redundant contacts</p>
-                        <p>Must be manually reset after cleared</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Fail-Safe Modes</h4>
-                        <p>System defaults to safe state on power loss</p>
-                        <p>Valves close, motors stop, alarms activate</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Interlocks & Guards</h4>
-                        <p>Prevents unsafe operations (e.g., filling without bottle)</p>
-                        <p>Light curtains, safety mats, guard switches</p>
-                    </div>
-                </div>
-            </div>
-
-            <div id="cyber" class="tab-content">
-                <h3>🔒 ICS Cybersecurity Considerations</h3>
-                <div class="responsive-grid">
-                    <div class="info-card">
-                        <h4>Network Segmentation</h4>
-                        <p>Separate OT networks from IT infrastructure</p>
-                        <p>DMZ for HMI/SCADA systems</p>
-                        <p>Firewalls with industrial protocols</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Access Control</h4>
-                        <p>Role-based permissions for operators</p>
-                        <p>Multi-factor authentication</p>
-                        <p>Audit trails for all changes</p>
-                    </div>
-                    <div class="info-card">
-                        <h4>Monitoring & Detection</h4>
-                        <p>ICS-specific intrusion detection</p>
-                        <p>Anomaly detection for process parameters</p>
-                        <p>Regular security assessments</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+      </div>
+      <div class="card inspector empty" id="inspector">Select a device in the scene to see what it is, where it sits in the Purdue model, its PLC address and its live value.</div>
     </div>
 
-    <script>
-        // Physics-based conveyor system with continuous bottle movement
-        class ConveyorController {
-            constructor() {
-                this.speed = 50; // Percentage (0-100%)
-                this.direction = 'stop'; // 'forward', 'reverse', 'stop'
-                this.isRunning = false;
-                this.motorReady = true;
-                this.vfdOnline = true;
-                this.safetyLocked = false;
-                this.rampTime = 1000; // Time to reach target speed (ms)
-                
-                // Physics properties
-                this.currentSpeed = 0; // Actual speed (may differ during ramping)
-                this.targetSpeed = 0;  // Target speed
-                this.pixelsPerSecond = 0; // Current movement rate
-                this.lastUpdateTime = Date.now();
-                
-                this.initializeVFD();
-                this.startPhysicsEngine();
-            }
-            
-            initializeVFD() {
-                // Initialize VFD status indicators
-                document.getElementById('motorStatus').classList.add('active');
-                document.getElementById('vfdStatus').classList.add('active');
-                this.updateVFDDisplay();
-            }
-            
-            startPhysicsEngine() {
-                // Start continuous physics update loop
-                this.physicsInterval = setInterval(() => {
-                    this.updatePhysics();
-                }, 16); // 60 FPS updates
-            }
-            
-            updatePhysics() {
-                const now = Date.now();
-                const deltaTime = (now - this.lastUpdateTime) / 1000; // Convert to seconds
-                this.lastUpdateTime = now;
-                
-                // Speed ramping (acceleration/deceleration)
-                if (this.currentSpeed !== this.targetSpeed) {
-                    const rampRate = 100 / (this.rampTime / 1000); // % per second
-                    const speedDiff = this.targetSpeed - this.currentSpeed;
-                    const speedChange = Math.sign(speedDiff) * Math.min(Math.abs(speedDiff), rampRate * deltaTime);
-                    
-                    this.currentSpeed += speedChange;
-                    this.updateVFDDisplay();
-                }
-                
-                // Calculate pixels per second based on current speed and direction
-                const baseSpeed = 100; // pixels per second at 100% speed
-                this.pixelsPerSecond = (this.currentSpeed / 100) * baseSpeed;
-                
-                if (this.direction === 'reverse') {
-                    this.pixelsPerSecond *= -1;
-                }
-                
-                // Update bottle positions if conveyor is running
-                if (this.isRunning && this.pixelsPerSecond !== 0) {
-                    conveyorSystem.updateBottlePhysics(this.pixelsPerSecond * deltaTime);
-                }
-            }
-            
-            updateVFDDisplay() {
-                const frequency = (this.currentSpeed * 0.6).toFixed(1); // 0-60 Hz
-                const rpm = this.isRunning ? Math.round(this.currentSpeed * 18) : 0; // 0-1800 RPM
-                const status = this.safetyLocked ? 'LOCKED' : (this.isRunning ? 'RUNNING' : 'READY');
-                
-                document.getElementById('vfdDisplay').innerHTML = 
-                    `FREQ: ${frequency} Hz | SPD: ${rpm} RPM<br>DIR: ${this.direction.toUpperCase()} | STATUS: ${status}`;
-            }
-            
-            setSpeed(speedPercent) {
-                if (this.safetyLocked) {
-                    log("ERROR: Cannot change speed - Safety locked");
-                    return false;
-                }
-                
-                const oldSpeed = this.speed;
-                this.speed = Math.max(0, Math.min(100, speedPercent));
-                
-                // Update target speed for ramping
-                if (this.isRunning) {
-                    this.targetSpeed = this.speed;
-                } else {
-                    this.currentSpeed = 0;
-                    this.targetSpeed = 0;
-                }
-                
-                // Update slider display
-                document.getElementById('speedValue').textContent = this.speed;
-                document.getElementById('speedSlider').value = this.speed;
-                
-                // Update speed status indicator
-                const speedStatus = document.getElementById('speedStatus');
-                if (this.speed > 0 && this.isRunning) {
-                    speedStatus.classList.add('active');
-                } else {
-                    speedStatus.classList.remove('active');
-                }
-                
-                // Apply speed change to conveyor animation
-                this.updateConveyorAnimation();
-                
-                log(`Conveyor speed command: ${oldSpeed}% → ${this.speed}%`);
-                return true;
-            }
-            
-            setDirection(newDirection) {
-                if (this.safetyLocked) {
-                    log("ERROR: Cannot change direction - Safety locked");
-                    return false;
-                }
-                
-                // Safety interlock: Must stop before changing direction
-                if (this.isRunning && newDirection !== 'stop' && this.direction !== newDirection) {
-                    log("SAFETY: Must stop conveyor before changing direction");
-                    this.stop();
-                    return false;
-                }
-                
-                const oldDirection = this.direction;
-                this.direction = newDirection;
-                
-                // Update direction button states
-                document.querySelectorAll('.direction-btn').forEach(btn => btn.classList.remove('active'));
-                
-                if (newDirection === 'forward') {
-                    document.getElementById('forwardBtn').classList.add('active');
-                    document.getElementById('directionStatus').classList.add('active');
-                    this.start();
-                } else if (newDirection === 'reverse') {
-                    document.getElementById('reverseBtn').classList.add('active');
-                    document.getElementById('directionStatus').classList.add('active');
-                    this.start();
-                } else {
-                    document.getElementById('stopBtn').classList.add('active');
-                    document.getElementById('directionStatus').classList.remove('active');
-                    this.stop();
-                }
-                
-                this.updateConveyorAnimation();
-                
-                if (oldDirection !== newDirection) {
-                    log(`Conveyor direction: ${oldDirection.toUpperCase()} → ${newDirection.toUpperCase()}`);
-                }
-                
-                return true;
-            }
-            
-            start() {
-                if (this.direction === 'stop' || this.speed === 0) {
-                    return false;
-                }
-                
-                this.isRunning = true;
-                this.targetSpeed = this.speed;
-                
-                document.getElementById('conveyorStatus').classList.add('active');
-                document.getElementById('speedStatus').classList.add('active');
-                
-                this.updateConveyorAnimation();
-                
-                log(`Conveyor started - Speed: ${this.speed}%, Direction: ${this.direction}`);
-                return true;
-            }
-            
-            stop() {
-                this.isRunning = false;
-                this.targetSpeed = 0;
-                
-                document.getElementById('conveyorStatus').classList.remove('active');
-                document.getElementById('speedStatus').classList.remove('active');
-                
-                this.updateConveyorAnimation();
-                
-                log("Conveyor stopped");
-                return true;
-            }
-            
-            emergencyStop() {
-                this.safetyLocked = true;
-                this.isRunning = false;
-                this.direction = 'stop';
-                this.currentSpeed = 0;
-                this.targetSpeed = 0;
-                this.pixelsPerSecond = 0;
-                
-                // Update all status indicators
-                document.getElementById('conveyorStatus').classList.remove('active');
-                document.getElementById('speedStatus').classList.remove('active');
-                document.getElementById('directionStatus').classList.remove('active');
-                
-                // Reset direction buttons
-                document.querySelectorAll('.direction-btn').forEach(btn => {
-                    btn.classList.remove('active');
-                    btn.disabled = true;
-                });
-                document.getElementById('stopBtn').classList.add('active');
-                
-                // Disable speed control
-                document.getElementById('speedSlider').disabled = true;
-                
-                this.updateConveyorAnimation();
-                this.updateVFDDisplay();
-                
-                log("🚨 Conveyor emergency stopped - All movement halted");
-            }
-            
-            reset() {
-                this.safetyLocked = false;
-                this.currentSpeed = 0;
-                this.targetSpeed = 0;
-                this.pixelsPerSecond = 0;
-                
-                // Re-enable controls
-                document.querySelectorAll('.direction-btn').forEach(btn => {
-                    btn.disabled = false;
-                });
-                document.getElementById('speedSlider').disabled = false;
-                
-                this.updateVFDDisplay();
-                log("Conveyor controls reset and unlocked");
-            }
-            
-            updateConveyorAnimation() {
-                const conveyor = document.getElementById('conveyor');
-                
-                // Calculate animation duration based on current speed (inverse relationship)
-                const duration = this.currentSpeed > 0 ? (100 / this.currentSpeed) * 0.5 : 2; // 0.5-50 seconds
-                
-                // Set CSS custom property for animation duration
-                conveyor.style.setProperty('--conveyor-speed', `${duration}s`);
-                
-                // Remove all animation classes
-                conveyor.classList.remove('conveyor-forward', 'conveyor-reverse', 'conveyor-stopped');
-                
-                // Apply appropriate animation class
-                if (this.isRunning && this.currentSpeed > 0) {
-                    if (this.direction === 'forward') {
-                        conveyor.classList.add('conveyor-forward');
-                    } else if (this.direction === 'reverse') {
-                        conveyor.classList.add('conveyor-reverse');
-                    }
-                } else {
-                    conveyor.classList.add('conveyor-stopped');
-                }
-            }
-            
-            getCurrentMovementRate() {
-                return this.pixelsPerSecond;
-            }
-            
-            isAtSpeed() {
-                return Math.abs(this.currentSpeed - this.targetSpeed) < 1;
-            }
-        }
+    <aside class="card hmi" aria-label="Operator HMI">
+      <h2>Operator station</h2>
+      <p class="sub">HMI-1 writes to PLC-1 over Modbus/TCP.</p>
+      <section>
+        <div class="pbs">
+          <div class="pbw"><button class="pb start" id="bStart" aria-label="Start">START</button>Start</div>
+          <div class="pbw"><button class="pb stop" id="bStop" aria-label="Stop">STOP</button>Stop</div>
+          <div class="pbw"><button class="pb reset" id="bReset" aria-label="Reset">RESET</button>Reset</div>
+          <div class="pbw"><div class="estop-ring"><button class="pb estop" id="bEstop" aria-pressed="false" aria-label="Emergency stop"></button></div><span id="estopLbl">E-stop</span></div>
+        </div>
+        <p class="note">Stop finishes the current cycle. E-stop drops all outputs at once and latches until it is released and Reset is pressed.</p>
+      </section>
+      <section>
+        <h3>Mode</h3>
+        <div class="selector"><div class="seg" id="modeSel"><button data-v="manual" aria-pressed="false">Manual</button><button data-v="auto" aria-pressed="true">Auto</button></div></div>
+      </section>
+      <section>
+        <h3>Recipe and setpoints</h3>
+        <div class="sp-row"><label for="product">Product</label><span></span>
+          <select class="inp" id="product" style="grid-column:1/-1"><option value="water">Spring water</option><option value="juice">Orange juice</option><option value="cola">Cola</option></select></div>
+        <div class="sp-row"><label for="spFill">Fill volume (SP_FILL)</label><output id="oFill">500 mL</output>
+          <input type="range" id="spFill" min="480" max="520" step="1" value="500"><span class="hint">Spec 500 mL ±12 at inspection. HMI limits 480–520.</span></div>
+        <div class="sp-row"><label for="spSpeed">Conveyor speed</label><output id="oSpeed">60%</output>
+          <input type="range" id="spSpeed" min="20" max="100" step="5" value="60"></div>
+        <div class="sp-row"><label for="spTq">Cap torque (SP_TORQUE)</label><output id="oTq">16 in-lb</output>
+          <input type="range" id="spTq" min="12" max="20" step="1" value="16"><span class="hint">Acceptable seal: 12–22 in-lb.</span></div>
+      </section>
+      <section>
+        <h3>Manual controls</h3>
+        <div class="manual" id="manualBox">
+          <button class="btn" data-m="conv" data-hold="1"><span>Jog conveyor</span><i class="ind"></i></button>
+          <button class="btn" data-m="noz"><span>Nozzle down</span><i class="ind"></i></button>
+          <button class="btn" data-m="sv1"><span>Fill valve open</span><i class="ind"></i></button>
+          <button class="btn" data-m="cap" data-hold="1"><span>Run capper</span><i class="ind"></i></button>
+          <button class="btn" data-m="rej" data-hold="1"><span>Fire reject</span><i class="ind"></i></button>
+          <button class="btn" id="refill"><span>Refill caps</span><i class="ind" style="visibility:hidden"></i></button>
+        </div>
+        <p class="note" id="manNote">Switch to Manual to jog devices. Hold buttons act while pressed. Interlocks are off in Manual, so watch for spills.</p>
+      </section>
+    </aside>
+  </div>
 
-        // Physics-based bottle system that follows conveyor movement
-        class ConveyorSystem {
-            constructor(conveyorController) {
-                this.controller = conveyorController;
-                
-                // Station positions (left offset in pixels)
-                this.stations = {
-                    LOADING: 100,
-                    FILLING: 300,
-                    CAPPING: 500,
-                    EXIT: 700,
-                    RESET: -50
-                };
-                
-                // Conveyor bounds
-                this.conveyorBounds = {
-                    left: -100,
-                    right: 800
-                };
-                
-                // Bottle management
-                this.bottles = new Map();
-                this.activeBottle = null;
-                this.nextBottleId = 1;
-                
-                this.initializeBottles();
-                this.setupConveyor();
-                this.startBottleFeeder();
-            }
-            
-            initializeBottles() {
-                // Initialize bottles at different positions
-                const bottle1 = document.getElementById('bottle1');
-                const bottle2 = document.getElementById('bottle2');
-                const bottle3 = document.getElementById('bottle3');
-                
-                this.bottles.set('bottle1', {
-                    element: bottle1,
-                    position: this.stations.LOADING,
-                    state: 'empty',
-                    isActive: true,
-                    onConveyor: true
-                });
-                
-                this.bottles.set('bottle2', {
-                    element: bottle2,
-                    position: this.stations.LOADING - 150,
-                    state: 'empty',
-                    isActive: false,
-                    onConveyor: true
-                });
-                
-                this.bottles.set('bottle3', {
-                    element: bottle3,
-                    position: this.stations.LOADING - 300,
-                    state: 'empty',
-                    isActive: false,
-                    onConveyor: true
-                });
-                
-                this.updateBottlePositions();
-                this.activeBottle = this.bottles.get('bottle1');
-            }
-            
-            setupConveyor() {
-                const conveyor = document.getElementById('conveyor');
-                conveyor.addEventListener('click', (e) => {
-                    if (e.target.classList.contains('bottle')) {
-                        this.selectBottle(e.target.id);
-                    }
-                });
-            }
-            
-            startBottleFeeder() {
-                // Automatically feed new bottles onto the conveyor
-                setInterval(() => {
-                    this.feedNewBottle();
-                }, 5000); // New bottle every 5 seconds
-            }
-            
-            feedNewBottle() {
-                // Find bottles that are off the left side and reset them
-                this.bottles.forEach((bottle, id) => {
-                    if (bottle.position < this.conveyorBounds.left) {
-                        bottle.position = this.stations.LOADING - 300 - (Math.random() * 100);
-                        bottle.state = 'empty';
-                        bottle.onConveyor = true;
-                        this.updateBottlePositions();
-                    }
-                });
-            }
-            
-            updateBottlePhysics(pixelMovement) {
-                // Move all bottles that are on the conveyor
-                this.bottles.forEach((bottle, id) => {
-                    if (bottle.onConveyor) {
-                        bottle.position += pixelMovement;
-                        
-                        // Remove bottles that have gone off the right side
-                        if (bottle.position > this.conveyorBounds.right) {
-                            bottle.position = this.conveyorBounds.left - 50;
-                            bottle.state = 'empty';
-                            bottle.isActive = false;
-                        }
-                        
-                        // Auto-select bottle at filling station
-                        if (!bottle.isActive && this.isBottleAtStation(bottle, 'FILLING')) {
-                            // Deactivate other bottles
-                            this.bottles.forEach(b => b.isActive = false);
-                            bottle.isActive = true;
-                            this.activeBottle = bottle;
-                            log(`Auto-selected ${id} at filling station`);
-                        }
-                    }
-                });
-                
-                this.updateBottlePositions();
-            }
-            
-            updateBottlePositions() {
-                this.bottles.forEach((bottle, id) => {
-                    bottle.element.style.left = bottle.position + 'px';
-                    
-                    // Update visual state
-                    bottle.element.classList.remove('filled', 'capped');
-                    if (bottle.state === 'filled') {
-                        bottle.element.classList.add('filled');
-                    } else if (bottle.state === 'capped') {
-                        bottle.element.classList.add('filled', 'capped');
-                    }
-                    
-                    // Highlight active bottle
-                    bottle.element.style.border = bottle.isActive ? '3px solid #ffd700' : '2px solid #333';
-                    bottle.element.style.boxShadow = bottle.isActive ? '0 0 15px rgba(255, 215, 0, 0.5)' : 'none';
-                    
-                    // Hide bottles that are too far off screen
-                    if (bottle.position < -150 || bottle.position > 850) {
-                        bottle.element.style.opacity = '0.3';
-                    } else {
-                        bottle.element.style.opacity = '1';
-                    }
-                });
-            }
-            
-            selectBottle(bottleId) {
-                // Set all bottles as inactive
-                this.bottles.forEach(bottle => bottle.isActive = false);
-                
-                // Set selected bottle as active
-                const selectedBottle = this.bottles.get(bottleId);
-                if (selectedBottle) {
-                    selectedBottle.isActive = true;
-                    this.activeBottle = selectedBottle;
-                    this.updateBottlePositions();
-                    log(`Manually selected ${bottleId} for operation`);
-                }
-            }
-            
-            stopBottleAtStation(bottleData, stationName) {
-                // Temporarily remove bottle from conveyor movement
-                bottleData.onConveyor = false;
-                
-                // Add transition for smooth positioning
-                bottleData.element.classList.add('stopped');
-                
-                // Position exactly at station
-                bottleData.position = this.stations[stationName];
-                this.updateBottlePositions();
-                
-                log(`Bottle stopped at ${stationName} station for processing`);
-            }
-            
-            releaseBottleToConveyor(bottleData) {
-                // Remove transition for physics movement
-                bottleData.element.classList.remove('stopped');
-                
-                // Put bottle back on conveyor movement
-                bottleData.onConveyor = true;
-                log("Bottle released back to conveyor movement");
-            }
-            
-            isBottleAtStation(bottleData, stationName) {
-                const stationPos = this.stations[stationName];
-                return Math.abs(bottleData.position - stationPos) < 30; // Larger tolerance for moving bottles
-            }
-            
-            getBottleAtStation(stationName) {
-                for (let [id, bottle] of this.bottles) {
-                    if (this.isBottleAtStation(bottle, stationName)) {
-                        return bottle;
-                    }
-                }
-                return null;
-            }
-            
-            getNearestBottleToStation(stationName) {
-                const stationPos = this.stations[stationName];
-                let nearestBottle = null;
-                let nearestDistance = Infinity;
-                
-                this.bottles.forEach((bottle, id) => {
-                    const distance = Math.abs(bottle.position - stationPos);
-                    if (distance < nearestDistance && distance < 100) {
-                        nearestDistance = distance;
-                        nearestBottle = bottle;
-                    }
-                });
-                
-                return nearestBottle;
-            }
+  <div class="card tabs">
+    <div class="tablist" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="ladder">Ladder logic</button>
+      <button role="tab" aria-selected="false" data-tab="io">I/O and tags</button>
+      <button role="tab" aria-selected="false" data-tab="alarms">Alarms and events<span class="badge" id="alBadge"></span></button>
+      <button role="tab" aria-selected="false" data-tab="trends">Trends</button>
+      <button role="tab" aria-selected="false" data-tab="lab">Fault and attack lab</button>
+      <button role="tab" aria-selected="false" data-tab="learn">Learn and quiz</button>
+    </div>
+
+    <div class="panel" id="p-ladder" role="tabpanel">
+      <h3>PLC-1 program, online view</h3>
+      <p class="lead">This is what an engineer sees when connected to the PLC. Green shows logic that is true right now. Read a rung left to right: when every contact in a path is closed, power reaches the output on the right.</p>
+      <div class="ladder" id="ladder"></div>
+      <div class="legend"><span>True or energized</span><span class="off">False or de-energized</span><span class="off" style="--x:0">P is a rising-edge (one-shot) contact. L is a latched output.</span></div>
+    </div>
+
+    <div class="panel" id="p-io" role="tabpanel" hidden>
+      <h3>I/O table and Modbus map</h3>
+      <p class="lead">Values come straight from the PLC, not from the HMI. If the HMI ever disagrees with this table, something between them is wrong.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>PLC address</th><th>Modbus</th><th>Tag</th><th>Type</th><th>Value</th><th>Description</th></tr></thead><tbody id="ioBody"></tbody></table></div>
+    </div>
+
+    <div class="panel" id="p-alarms" role="tabpanel" hidden>
+      <div class="two">
+        <div>
+          <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Alarm summary</h3><button class="btn primary" id="ackAll">Acknowledge all</button></div>
+          <div class="tbl-wrap"><table><thead><tr><th>Time</th><th>Priority</th><th>State</th><th>Message</th></tr></thead><tbody id="alBody"></tbody></table></div>
+          <p class="note">Alarms follow the ISA-18.2 life cycle: active and unacknowledged (flashing), active and acknowledged, cleared but unacknowledged, then removed once acknowledged and cleared.</p>
+        </div>
+        <div>
+          <h3>Event log</h3>
+          <div class="log" id="evLog"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-trends" role="tabpanel" hidden>
+      <h3>HMI historian trends</h3>
+      <p class="lead">Last 2 minutes of process data as recorded by the HMI. Compare what the trend says with what you see happening on the line.</p>
+      <canvas id="trend"></canvas>
+      <div class="tkeys"><span><i style="background:#0047AB"></i>Tank level (%)</span><span><i style="background:#00a86b"></i>Fill volume, last bottle (mL, 440–600 scale)</span><span><i style="background:#d08a00"></i>Cap torque, measured (in-lb, 0–30 scale)</span></div>
+    </div>
+
+    <div class="panel lab" id="p-lab" role="tabpanel" hidden>
+      <div class="two">
+        <div>
+          <h3>Equipment faults</h3>
+          <p class="lead">Inject a field failure, then diagnose it with the scene, the ladder, the I/O table and the alarms.</p>
+          <div id="faultList"></div>
+          <div class="row" style="margin-top:8px"><button class="btn" id="clearFaults">Clear all faults</button><button class="btn" id="resetSim">Restart simulation</button></div>
+          <div class="mystery">
+            <h4>Mystery fault challenge</h4>
+            <p class="note" style="margin-top:0">A random fault or attack is injected without telling you which. Run the line, investigate, then submit your diagnosis.</p>
+            <div class="row" style="margin-top:8px"><button class="btn primary" id="mStart">Inject a mystery fault</button></div>
+            <div id="mBox" hidden style="margin-top:10px">
+              <label for="mGuess" class="note" style="display:block;margin-bottom:4px">What is wrong?</label>
+              <div class="row"><select class="inp" id="mGuess" style="flex:1;min-width:200px"></select><button class="btn primary" id="mSubmit">Submit diagnosis</button></div>
+            </div>
+            <div class="fb" id="mFb" role="status"></div>
+          </div>
+        </div>
+        <div>
+          <h3>Cyber attacks on the control network</h3>
+          <p class="lead">An attacker has a foothold at 10.10.50.23 on the plant network and can send Modbus/TCP, which has no authentication.</p>
+          <div id="atkList"></div>
+          <h4 style="margin-top:14px">Defenses</h4>
+          <div id="defList"></div>
+          <div class="row" style="margin-top:8px"><button class="btn primary" id="restore">Restore PLC from known-good backup</button></div>
+          <p class="note">Restoring reloads the validated program and recipe and clears any forced values. In a real incident you would preserve evidence first.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel learn" id="p-learn" role="tabpanel" hidden>
+      <h3>How the line works</h3>
+      <p class="lead">An indexing line: the conveyor moves every bottle one pitch (120 mm here), stops while each station works, then moves again. All three stations work at the same time on different bottles.</p>
+      <details class="acc" open><summary>Sequence of operations</summary><div class="in">
+        <ol class="seq">
+          <li>Operator selects Auto and presses Start. The RUN bit seals in through rung 000 as long as Stop, the E-stop circuit and the fault hold are healthy.</li>
+          <li>Conveyor motor M-101 runs (rung 001). Empty bottles arrive from the depalletizer at a fixed pitch.</li>
+          <li>Photo-eye PE-101 sees a bottle under the filler. Its rising edge latches FILL_BUSY (rung 002), which opens the conveyor rung and stops the belt.</li>
+          <li>The nozzle cylinder extends. When the down-position switch closes, solenoid valve SV-101 opens and product flows (rung 003). Flow meter FT-101 totalizes millilitres.</li>
+          <li>When the totalizer reaches SP_FILL, SV-101 closes, the nozzle retracts and the filler reports done.</li>
+          <li>At the same time, PE-102 triggers the capper: the escapement drops one cap, the chuck lowers and motor M-103 spins until measured torque reaches SP_TORQUE (rung 006).</li>
+          <li>PE-103 triggers vision system VS-103. It measures fill level and cap seal against the product spec, independent of the PLC setpoints.</li>
+          <li>Failed bottles are kicked into the reject bin by Y-105 (rung 007). Good bottles travel on to the shipping case.</li>
+          <li>When every station is idle or done, the conveyor indexes again. Tank T-101 is refilled by P-102 between its low and high level switches (rung 004).</li>
+        </ol>
+      </div></details>
+      <details class="acc"><summary>Where each device sits in the Purdue model</summary><div class="in">
+        <div class="purdue">
+          <div><b>Level 4–5</b><span>Enterprise IT: ERP, email, the internet. Separated from OT by a DMZ.</span></div>
+          <div><b>Level 3</b><span>Site operations: historian, batch and recipe management, patch servers.</span></div>
+          <div><b>Level 2</b><span>Supervisory control: HMI-1, SCADA server, engineering workstation.</span></div>
+          <div><b>Level 1</b><span>Basic control: PLC-1 and its I/O modules. Runs the ladder program.</span></div>
+          <div><b>Level 0</b><span>The physical process: photo-eyes, valves, pumps, motors, level switches, the vision sensor.</span></div>
+        </div>
+        <p>OT switch SW-1 carries Level 1–2 traffic. In this sim, the attacker reaches it from a compromised host, which is why segmentation (FW-1) stops every attack before it reaches the PLC.</p>
+      </div></details>
+      <details class="acc"><summary>Guided exercises</summary><div class="in">
+        <ol class="seq">
+          <li>Start the line. On the Ladder tab, watch rungs 001–003 as a bottle reaches PE-101. Note the exact moment M1_CONV drops.</li>
+          <li>Lower the fill setpoint to 485 mL. Predict what inspection will do, then check the reject count. Why does a setpoint inside the HMI limits still produce rejects?</li>
+          <li>Press E-stop during a fill, release it, reset, and restart. What happens to the half-filled bottle, and why does the one-shot contact matter?</li>
+          <li>Inject the torque transducer drift. Use the Trends tab and the inspector on the capper to explain why caps fail even though the PLC thinks it reached setpoint.</li>
+          <li>With every defense off, launch the setpoint attack. Then restore, enable only the PLC range check, and launch it again. Compare the event logs.</li>
+          <li>Launch the HMI spoofing attack. Compare the HMI status bar and trends with the I/O table and the bottles themselves. Which defense detects it?</li>
+          <li>Run three mystery fault challenges without looking at the lab toggles.</li>
+        </ol>
+      </div></details>
+      <h3 style="margin-top:16px">Glossary</h3>
+      <p class="lead">Tap a card to flip it.</p>
+      <div class="cards" id="gloss"></div>
+      <h3 style="margin-top:18px">Check your understanding</h3>
+      <div class="quiz" id="quiz"></div>
+      <div class="row"><button class="btn primary" id="qGrade">Grade quiz</button><button class="btn" id="qReset">Reset quiz</button><span class="score" id="qScore"></span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const root = document.documentElement;
+
+/* ---------- theme ---------- */
+try { const t = localStorage.getItem('ics-bottling-theme'); if (t) root.dataset.theme = t; } catch (e) {}
+const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+const updThemeBtn = () => { $('#themeBtn').textContent = isDark() ? 'Light mode' : 'Dark mode'; };
+$('#themeBtn').onclick = () => { const n = isDark() ? 'light' : 'dark'; root.dataset.theme = n; try { localStorage.setItem('ics-bottling-theme', n); } catch (e) {} updThemeBtn(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', updThemeBtn);
+updThemeBtn();
+
+/* ---------- constants ---------- */
+const W = 1280, H = 470, BELT_Y = 330, SPAWN_X = 160, PITCH = 120;
+const FILL_X = 520, CAP_X = 760, INSP_X = 1000, END_X = 1200;
+const BRIM = 560, DT = 0.02, TANK_CAP = 20000;
+const SPEC = { nom: 500, tol: 12, tqLo: 12, tqHi: 22 };
+const PRODUCTS = {
+  water: { name: 'Spring water', liq: 'rgba(130,195,255,0.55)', surf: 'rgba(225,244,255,0.95)', cap: '#1f5fc0', label: '#0b4fa8', text: 'Spring' },
+  juice: { name: 'Orange juice', liq: 'rgba(247,152,22,0.93)', surf: '#ffc861', cap: '#e06c00', label: '#1f7a3a', text: 'Orange' },
+  cola:  { name: 'Cola', liq: 'rgba(60,24,12,0.94)', surf: '#9a5531', cap: '#c8102e', label: '#a50e22', text: 'Cola' }
+};
+const FAULTS = {
+  pe1:         { name: 'Fill photo-eye PE-101 blocked', sym: 'The filler never cycles. Bottles pass under it empty and inspection rejects them as empty. PE1_FILL never turns on in the I/O table.', fix: 'Clean or realign PE-101 and confirm input I:0/4 toggles as a bottle passes.' },
+  valveClosed: { name: 'Fill valve SV-101 stuck closed', sym: 'The nozzle lowers and SV1_FILL is energized, but the totalizer stays at 0 mL. After 8 s the PLC latches a fill timeout.', fix: 'Check the solenoid coil and air supply, then replace or rebuild SV-101.' },
+  valveLeak:   { name: 'Fill valve SV-101 seat leaking', sym: 'Product drips even when SV1_FILL is off. Bottles come out overfilled, the tank drains faster and a spill alarm eventually latches.', fix: 'Replace the valve seat and clean the spill before restarting.' },
+  inletFail:   { name: 'Tank inlet pump P-102 failed', sym: 'P2_INLET is ON but the tank level keeps falling. At low-low, filling is inhibited and the line holds.', fix: 'Check the pump motor, its starter and overload, then verify flow into T-101.' },
+  capJam:      { name: 'Cap chute jammed', sym: 'The hopper has caps, yet CAP_PRESENT is OFF. The capper waits and the line holds with a cap feeder alarm.', fix: 'Clear the jam in the chute and check the cap orientation guide.' },
+  tqDrift:     { name: 'Capper torque transducer drifting high', sym: 'The transducer reads 40% high, so M-103 stops early. Measured torque looks fine but real torque is about 11 in-lb, and caps are rejected as loose.', fix: 'Recalibrate or replace the transducer against a reference torque tester.' }
+};
+const ATTACKS = {
+  sp:     { name: 'Unauthorized setpoint write', detail: 'Modbus function 06 writes 640 to holding register 40001 (SP_FILL).', write: true, range: true },
+  bypass: { name: 'Force inspection bypass', detail: 'Modbus function 05 forces coil 00050 (INSP_BYPASS) ON so defective bottles ship.', write: true, range: false },
+  spoof:  { name: 'HMI spoofing with hidden change', detail: 'Attacker in the middle replays normal values to HMI-1, then writes 600 to 40001.', write: true, range: true }
+};
+const DEFENSES = {
+  fw:    { name: 'Segmentation firewall FW-1', d: 'Allow-list: only HMI-1 and the engineering workstation may send Modbus/TCP to PLC-1.' },
+  key:   { name: 'PLC key switch in RUN', d: 'Program and data writes from the network are refused while the key is in RUN.' },
+  range: { name: 'PLC range validation', d: 'Logic inside the PLC rejects any SP_FILL outside 480–520 mL, wherever the write comes from.' },
+  mon:   { name: 'Independent integrity monitor', d: 'A passive sensor compares PLC values, HMI values and recipe limits, and raises alarms on mismatch.' }
+};
+const AL_DEF = {
+  ESTOP:      { p: 'High', txt: 'Emergency stop activated' },
+  FILL_TO:    { p: 'High', txt: 'Fill timeout: FT-101 did not reach SP_FILL within 8 s' },
+  SPILL:      { p: 'High', txt: 'Product spill detected under filler (LS-104)' },
+  TANK_LL:    { p: 'High', txt: 'Tank T-101 low-low level: filling inhibited' },
+  TANK_HH:    { p: 'Medium', txt: 'Tank T-101 high-high level' },
+  CAP_EMPTY:  { p: 'Medium', txt: 'Cap feeder empty or jammed: capper waiting' },
+  HOPPER_LOW: { p: 'Low', txt: 'Cap hopper low: refill soon' },
+  REJ_HIGH:   { p: 'Medium', txt: 'Three consecutive rejects at inspection' },
+  MON_FILL:   { p: 'High', txt: 'Integrity monitor: SP_FILL in PLC is outside recipe limits' },
+  MON_BYPASS: { p: 'High', txt: 'Integrity monitor: inspection bypass coil forced ON' },
+  MON_HMI:    { p: 'High', txt: 'Integrity monitor: HMI values disagree with PLC values' }
+};
+
+/* ---------- state ---------- */
+let S;
+function mkBottle(x) { return { id: S.nextId++, x, vol: 0, cap: null, torque: 0, falling: false, yOff: 0, vy: 0, gone: false, age: 0, overflow: 0 }; }
+function newState() {
+  S = {
+    t: 0, mode: 'auto', product: 'water', infeed: true,
+    btn: { start: 0, stop: 0 }, estopPressed: false, estopLatched: false,
+    sp: { fill: 500, speed: 60, torque: 16 }, hmiFill: 500,
+    tank: { level: 72 }, hopper: 80, puddle: 0,
+    bottles: [], travel: 0, lastSpawn: 0, beltOffset: 0, nextId: 1,
+    fill: { st: 'IDLE', t: 0, tot: 0 }, cap: { st: 'IDLE', t: 0 }, insp: { st: 'IDLE', t: 0, fail: false, reason: '' },
+    plc: { run: false, faultHold: false, p2: false, bypass: false },
+    out: {}, I: null, pos: { noz: 0, chuck: 0, rej: 0 },
+    tqAct: 0, spin: 0, chuckAngle: 0, flow: 0, flash: 0, pumpAngle: 0, motorAngle: 0,
+    faults: {}, def: { fw: false, key: false, range: false, mon: false }, spoof: null,
+    alarms: [], events: [], counts: { good: 0, rej: 0, esc: 0 }, consecRej: 0, completions: [],
+    latch: { timeout: false, spill: false }, prev: { pe1: false, pe2: false, pe3: false },
+    manual: { conv: false, noz: false, sv1: false, cap: false, rej: false },
+    trend: [], trendT: 0, lastInsp: null, lastTqMeas: 0, binCount: 0, caseCount: 0, mystery: null, packets: []
+  };
+  S.bottles.push(mkBottle(SPAWN_X));
+  logEv('sys', 'Simulation started. PLC-1 in RUN, line stopped.');
+}
+
+/* ---------- helpers ---------- */
+const near = (b, X) => b.x > X - 3 && b.x < X + 15;
+const bottleAt = X => S.bottles.find(b => !b.gone && !b.falling && near(b, X));
+const busy = q => q.st !== 'IDLE' && q.st !== 'DONE';
+const fmtT = t => { t = Math.floor(t); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+function logEv(cat, msg) { S.events.unshift({ t: S.t, cat, msg }); if (S.events.length > 120) S.events.pop(); }
+function defects(b) {
+  const r = [];
+  if (b.vol < SPEC.nom - SPEC.tol) r.push(b.vol < 40 ? 'empty' : 'underfilled'); else if (b.vol > SPEC.nom + SPEC.tol) r.push('overfilled');
+  if (!b.cap) r.push('missing cap'); else if (b.cap === 'placed' || b.torque < SPEC.tqLo) r.push('loose cap'); else if (b.torque > SPEC.tqHi) r.push('over-torqued cap');
+  return r;
+}
+
+/* ---------- inputs (Level 0 → PLC) ---------- */
+function readInputs() {
+  const I = {};
+  I.estopOk = !S.estopPressed;
+  I.auto = S.mode === 'auto';
+  I.pe1 = !!bottleAt(FILL_X) && !S.faults.pe1;
+  I.pe2 = !!bottleAt(CAP_X);
+  I.pe3 = !!bottleAt(INSP_X);
+  I.nozDown = S.pos.noz > 0.97;
+  I.chuckDown = S.pos.chuck > 0.97;
+  I.capPresent = S.hopper > 0 && !S.faults.capJam;
+  I.lsl = S.tank.level < 25; I.lsh = S.tank.level > 85; I.ll = S.tank.level < 8;
+  I.spill = S.puddle > 150;
+  I.tqMeas = S.tqAct * (S.faults.tqDrift ? 1.4 : 1);
+  return I;
+}
+
+/* ---------- PLC scan ---------- */
+function plcScan(I, dt) {
+  const P = S.plc, F = S.fill, C = S.cap, N = S.insp;
+  if (!I.estopOk) S.estopLatched = true;
+  P.faultHold = S.estopLatched || S.latch.timeout || S.latch.spill;
+  P.run = (S.btn.start > 0 || P.run) && !(S.btn.stop > 0) && I.estopOk && !P.faultHold && I.auto;
+  const O = { conv: false, sv1: false, noz: false, capEsc: false, chuck: false, m3: false, rej: false, p2: false };
+  P.p2 = (I.lsl || P.p2) && !I.lsh && I.estopOk;
+  O.p2 = P.p2;
+  const pe1R = I.pe1 && !S.prev.pe1, pe2R = I.pe2 && !S.prev.pe2, pe3R = I.pe3 && !S.prev.pe3;
+
+  if (!I.estopOk || P.faultHold || !I.auto) {
+    for (const [q, pe] of [[F, I.pe1], [C, I.pe2], [N, I.pe3]]) if (busy(q)) { q.st = pe ? 'DONE' : 'IDLE'; q.t = 0; }
+    if (C.st === 'DONE' || C.st === 'IDLE') S.capAnim = 0;
+  }
+  if (I.auto && I.estopOk && !P.faultHold) {
+    // filler
+    switch (F.st) {
+      case 'IDLE': if (P.run && pe1R) { F.st = I.ll ? 'WAIT' : 'LOWER'; F.t = 0; F.tot = 0; } break;
+      case 'WAIT': if (!I.ll) { F.st = 'LOWER'; F.t = 0; } break;
+      case 'LOWER': O.noz = true; if (I.nozDown) { F.st = 'FILL'; F.t = 0; } break;
+      case 'FILL':
+        O.noz = true;
+        if (F.tot < S.sp.fill) { if (!I.ll) { O.sv1 = true; F.t += dt; } }
+        else { F.st = 'RAISE'; F.t = 0; }
+        if (F.t > 8) { S.latch.timeout = true; logEv('alarm', 'Fill timeout latched with FT-101 at ' + Math.round(F.tot) + ' mL.'); }
+        break;
+      case 'RAISE': if (S.pos.noz < 0.03) F.st = 'DONE'; break;
+      case 'DONE': if (!I.pe1) F.st = 'IDLE'; break;
+    }
+    // capper
+    switch (C.st) {
+      case 'IDLE': if (P.run && pe2R) { C.st = I.capPresent ? 'PLACE' : 'WAIT'; C.t = 0; } break;
+      case 'WAIT': if (I.capPresent) { C.st = 'PLACE'; C.t = 0; } break;
+      case 'PLACE': O.capEsc = true; C.t += dt; if (C.t >= 0.4) { placeCap(); C.st = 'LOWER'; C.t = 0; } break;
+      case 'LOWER': O.chuck = true; if (I.chuckDown) { C.st = 'TORQUE'; C.t = 0; S.tqAct = 0; S.spin = 0; } break;
+      case 'TORQUE':
+        O.chuck = true; C.t += dt; O.m3 = I.tqMeas < S.sp.torque;
+        if (!O.m3 || C.t > 4) { O.m3 = false; finalizeTorque(I.tqMeas); C.st = 'RAISE'; }
+        break;
+      case 'RAISE': if (S.pos.chuck < 0.03) C.st = 'DONE'; break;
+      case 'DONE': if (!I.pe2) C.st = 'IDLE'; break;
+    }
+    // inspection
+    switch (N.st) {
+      case 'IDLE': if (P.run && pe3R) { N.st = 'SNAP'; N.t = 0; N.fail = false; N.reason = ''; } break;
+      case 'SNAP':
+        N.t += dt;
+        if (N.t >= 0.45) {
+          const b = bottleAt(INSP_X);
+          if (b) {
+            const r = defects(b); N.fail = r.length > 0; N.reason = r.join(', ');
+            S.lastInsp = { vol: b.vol, torque: b.torque, fail: N.fail, reason: N.reason };
+          }
+          S.flash = 0.3;
+          N.st = (N.fail && !P.bypass) ? 'REJECT' : 'DONE'; N.t = 0;
         }
-        
-        // Initialize the enhanced conveyor system
-        const conveyorController = new ConveyorController();
-        const conveyorSystem = new ConveyorSystem(conveyorController);
-        
-        // Simulation state variables
-        let systemRunning = false;
-        let currentStep = 0;
-        let bottleCount = 0;
-        let emergencyStopActive = false;
-        
-        // Process timing
-        let stepTimers = [];
-        
-        // Initialize system
-        document.getElementById('powerStatus').classList.add('active');
-        
-        function log(message) {
-            const monitor = document.getElementById('monitor');
-            const timestamp = new Date().toLocaleTimeString();
-            monitor.innerHTML += `<br>[${timestamp}] ${message}`;
-            monitor.scrollTop = monitor.scrollHeight;
-        }
-        
-        function updateLadderLogic(step, description) {
-            const ladder = document.getElementById('ladderLogic');
-            ladder.innerHTML = `Current State: ${description.toUpperCase()}
-<br>Step 1: Wait for bottle presence ${step >= 1 ? '✓' : '○'}
-<br>Step 2: Activate filling valve ${step >= 2 ? '✓' : '○'}
-<br>Step 3: Monitor fill level ${step >= 3 ? '✓' : '○'}
-<br>Step 4: Move to capping ${step >= 4 ? '✓' : '○'}
-<br>Step 5: Apply cap and verify ${step >= 5 ? '✓' : '○'}
-<br>Step 6: Advance conveyor ${step >= 6 ? '✓' : '○'}`;
-        }
-        
-        // New conveyor control functions
-        function updateConveyorSpeed(speedValue) {
-            if (conveyorController.setSpeed(parseInt(speedValue))) {
-                log(`VFD speed command: ${speedValue}%`);
-            }
-        }
-        
-        function setConveyorDirection(direction) {
-            if (conveyorController.setDirection(direction)) {
-                const directionNames = {
-                    'forward': 'Forward',
-                    'reverse': 'Reverse', 
-                    'stop': 'Stop'
-                };
-                log(`Conveyor direction: ${directionNames[direction]}`);
-            }
-        }
-        
-        async function startCycle() {
-            if (emergencyStopActive) {
-                log("ERROR: Cannot start - Emergency stop active");
-                return;
-            }
-            
-            if (systemRunning) {
-                log("WARNING: Cycle already running");
-                return;
-            }
-            
-            if (conveyorController.safetyLocked) {
-                log("ERROR: Cannot start - Conveyor safety locked");
-                return;
-            }
-            
-            // Start the conveyor if not running
-            if (!conveyorController.isRunning) {
-                conveyorController.setDirection('forward');
-                conveyorController.setSpeed(50); // Default speed
-                log("Conveyor started for production cycle");
-            }
-            
-            systemRunning = true;
-            currentStep = 1;
-            log("🏭 Production cycle started - Monitoring for bottles");
-            
-            // Start monitoring for bottles at filling station
-            monitorForBottles();
-        }
-        
-        function monitorForBottles() {
-            if (!systemRunning) return;
-            
-            // Check for bottles approaching or at filling station
-            const bottleAtFilling = conveyorSystem.getBottleAtStation('FILLING');
-            const nearestBottle = conveyorSystem.getNearestBottleToStation('FILLING');
-            
-            if (bottleAtFilling && bottleAtFilling.state === 'empty') {
-                // Found empty bottle at filling station - start processing
-                conveyorSystem.activeBottle = bottleAtFilling;
-                bottleAtFilling.isActive = true;
-                conveyorSystem.updateBottlePositions();
-                executeStep1();
-            } else if (nearestBottle && nearestBottle.state === 'empty' && 
-                      Math.abs(nearestBottle.position - conveyorSystem.stations.FILLING) < 50) {
-                // Bottle approaching - prepare for capture
-                log("Bottle approaching filling station...");
-            }
-            
-            // Continue monitoring
-            setTimeout(monitorForBottles, 100); // Check every 100ms
-        }
-        
-        async function executeStep1() {
-            if (!systemRunning) return;
-            
-            updateLadderLogic(1, "bottle detected - stopping for filling");
-            log("Step 1: Bottle detected at filling station");
-            
-            // Stop the bottle at the filling station
-            conveyorSystem.stopBottleAtStation(conveyorSystem.activeBottle, 'FILLING');
-            
-            // Simulate bottle detection sensor
-            document.getElementById('bottleSensor').classList.add('active');
-            log("Bottle sensor activated - bottle positioned for filling");
-            
-            currentStep = 2;
-            setTimeout(() => executeStep2(), 1000);
-        }
-        
-        async function executeStep2() {
-            if (!systemRunning) return;
-            
-            // Start filling
-            updateLadderLogic(2, "filling in progress");
-            log("Step 2: Opening filling valve...");
-            
-            document.getElementById('fillingStatus').classList.add('active');
-            document.getElementById('liquidStream').classList.add('active');
-            
-            // Simulate filling process
-            setTimeout(() => {
-                if (!systemRunning) return;
-                
-                conveyorSystem.activeBottle.state = 'filled';
-                conveyorSystem.updateBottlePositions();
-                log("Bottle filled with liquid");
-                currentStep = 3;
-                executeStep3();
-            }, 2500);
-        }
-        
-        async function executeStep3() {
-            if (!systemRunning) return;
-            
-            // Monitor fill level
-            updateLadderLogic(3, "monitoring fill level");
-            log("Step 3: Verifying fill level...");
-            
-            setTimeout(() => {
-                if (!systemRunning) return;
-                
-                document.getElementById('levelSensor').classList.add('active');
-                document.getElementById('liquidStream').classList.remove('active');
-                document.getElementById('fillingStatus').classList.remove('active');
-                log("Fill level verified - target reached");
-                currentStep = 4;
-                executeStep4();
-            }, 1500);
-        }
-        
-        async function executeStep4() {
-            if (!systemRunning) return;
-            
-            // Release bottle back to conveyor
-            updateLadderLogic(4, "releasing to conveyor");
-            log("Step 4: Releasing bottle to conveyor for capping...");
-            
-            // Reset filling sensors
-            document.getElementById('bottleSensor').classList.remove('active');
-            document.getElementById('levelSensor').classList.remove('active');
-            
-            // Release bottle back to conveyor movement
-            conveyorSystem.releaseBottleToConveyor(conveyorSystem.activeBottle);
-            
-            currentStep = 5;
-            // Wait for bottle to reach capping station
-            waitForBottleAtCapping();
-        }
-        
-        function waitForBottleAtCapping() {
-            if (!systemRunning) return;
-            
-            const bottle = conveyorSystem.activeBottle;
-            if (conveyorSystem.isBottleAtStation(bottle, 'CAPPING')) {
-                executeStep5();
-            } else {
-                // Keep waiting
-                setTimeout(waitForBottleAtCapping, 200);
-            }
-        }
-        
-        async function executeStep5() {
-            if (!systemRunning) return;
-            
-            // Stop bottle at capping station
-            updateLadderLogic(5, "capping in progress");
-            log("Step 5: Bottle at capping station - applying cap...");
-            
-            conveyorSystem.stopBottleAtStation(conveyorSystem.activeBottle, 'CAPPING');
-            
-            document.getElementById('cappingStatus').classList.add('active');
-            document.getElementById('cappingArm').classList.add('active');
-            
-            setTimeout(() => {
-                if (!systemRunning) return;
-                
-                conveyorSystem.activeBottle.state = 'capped';
-                conveyorSystem.updateBottlePositions();
-                document.getElementById('capSensor').classList.add('active');
-                log("Cap successfully applied and verified");
-                
-                setTimeout(() => {
-                    if (!systemRunning) return;
-                    
-                    document.getElementById('cappingArm').classList.remove('active');
-                    document.getElementById('cappingStatus').classList.remove('active');
-                    currentStep = 6;
-                    executeStep6();
-                }, 1500);
-            }, 2000);
-        }
-        
-        async function executeStep6() {
-            if (!systemRunning) return;
-            
-            // Release bottle to exit
-            updateLadderLogic(6, "releasing completed bottle");
-            log("Step 6: Releasing completed bottle to exit...");
-            
-            // Reset capping sensors
-            document.getElementById('capSensor').classList.remove('active');
-            
-            // Release bottle back to conveyor
-            conveyorSystem.releaseBottleToConveyor(conveyorSystem.activeBottle);
-            
-            // Update production count
-            bottleCount++;
-            document.getElementById('bottleCount').textContent = bottleCount;
-            
-            const progressPercent = (bottleCount % 10) * 10;
-            document.getElementById('progressFill').style.width = progressPercent + '%';
-            
-            log(`✅ Bottle #${bottleCount} completed successfully`);
-            
-            // Deactivate completed bottle
-            conveyorSystem.activeBottle.isActive = false;
-            conveyorSystem.activeBottle = null;
-            conveyorSystem.updateBottlePositions();
-            
-            // Reset for next cycle
-            currentStep = 1;
-            updateLadderLogic(0, "waiting for next bottle");
-            
-            // Continue monitoring for next bottle
-            setTimeout(monitorForBottles, 2000);
-        }
-        
-        function stopCycle() {
-            systemRunning = false;
-            log("🛑 Production cycle stopped by operator");
-            
-            // Release any stopped bottles back to conveyor
-            if (conveyorSystem.activeBottle) {
-                conveyorSystem.releaseBottleToConveyor(conveyorSystem.activeBottle);
-            }
-            
-            resetSystem();
-        }
-        
-        function emergencyStop() {
-            emergencyStopActive = true;
-            systemRunning = false;
-            
-            // Emergency stop the conveyor controller
-            conveyorController.emergencyStop();
-            
-            log("🚨 EMERGENCY STOP ACTIVATED 🚨");
-            log("All operations halted immediately - Bottles stopped in place");
-            
-            // Clear all timers
-            stepTimers.forEach(timer => clearTimeout(timer));
-            stepTimers = [];
-            
-            // Reset all visual states
-            document.querySelectorAll('.sensor').forEach(sensor => {
-                sensor.classList.remove('active');
-            });
-            
-            document.getElementById('liquidStream').classList.remove('active');
-            document.getElementById('cappingArm').classList.remove('active');
-            
-            document.querySelectorAll('.status-indicator').forEach(indicator => {
-                if (indicator.id !== 'powerStatus' && 
-                    indicator.id !== 'motorStatus' && 
-                    indicator.id !== 'vfdStatus') {
-                    indicator.classList.remove('active');
-                }
-            });
-            
-            updateLadderLogic(0, "EMERGENCY STOP");
-            
-            // Add reset instructions
-            setTimeout(() => {
-                log("To reset system:");
-                log("1. Clear emergency condition");
-                log("2. Press 'Start Cycle' to unlock and resume");
-                log("3. Bottles will resume conveyor movement");
-                emergencyStopActive = false;
-                conveyorController.reset();
-            }, 3000);
-        }
-        
-        function resetSystem() {
-            // Reset all visual states
-            document.querySelectorAll('.sensor').forEach(sensor => {
-                sensor.classList.remove('active');
-            });
-            
-            document.getElementById('liquidStream').classList.remove('active');
-            document.getElementById('cappingArm').classList.remove('active');
-            
-            document.querySelectorAll('.status-indicator').forEach(indicator => {
-                if (indicator.id !== 'powerStatus' && 
-                    indicator.id !== 'motorStatus' && 
-                    indicator.id !== 'vfdStatus') {
-                    indicator.classList.remove('active');
-                }
-            });
-            
-            // Release any stopped bottles
-            conveyorSystem.bottles.forEach(bottle => {
-                bottle.onConveyor = true;
-            });
-            
-            updateLadderLogic(0, "idle");
-        }
-        
-        // Enhanced manual override functions
-        async function moveConveyor() {
-            if (emergencyStopActive || conveyorController.safetyLocked) return;
-            
-            if (!conveyorController.isRunning) {
-                // Start conveyor in forward direction
-                conveyorController.setDirection('forward');
-                log("Manual conveyor start - Forward direction");
-            } else {
-                // Toggle direction if running
-                const newDirection = conveyorController.direction === 'forward' ? 'reverse' : 'forward';
-                conveyorController.setDirection('stop');
-                setTimeout(() => {
-                    conveyorController.setDirection(newDirection);
-                    log(`Manual direction change to ${newDirection}`);
-                }, 500);
-            }
-        }
-        
-        function toggleFilling() {
-            if (emergencyStopActive) return;
-            
-            const stream = document.getElementById('liquidStream');
-            const status = document.getElementById('fillingStatus');
-            
-            if (stream.classList.contains('active')) {
-                stream.classList.remove('active');
-                status.classList.remove('active');
-                log("Manual filling stopped");
-            } else {
-                // Check for any bottle near filling station
-                const nearestBottle = conveyorSystem.getNearestBottleToStation('FILLING');
-                if (nearestBottle && Math.abs(nearestBottle.position - conveyorSystem.stations.FILLING) < 50) {
-                    stream.classList.add('active');
-                    status.classList.add('active');
-                    
-                    // Stop bottle for manual filling
-                    conveyorSystem.stopBottleAtStation(nearestBottle, 'FILLING');
-                    nearestBottle.state = 'filled';
-                    nearestBottle.isActive = true;
-                    conveyorSystem.activeBottle = nearestBottle;
-                    conveyorSystem.updateBottlePositions();
-                    
-                    log("Manual filling started - bottle stopped at station");
-                } else {
-                    log("ERROR: No bottle near filling station");
-                }
-            }
-        }
-        
-        function toggleCapping() {
-            if (emergencyStopActive) return;
-            
-            const arm = document.getElementById('cappingArm');
-            const status = document.getElementById('cappingStatus');
-            
-            if (arm.classList.contains('active')) {
-                arm.classList.remove('active');
-                status.classList.remove('active');
-                log("Manual capping retracted");
-                
-                // Release bottle if there is one
-                if (conveyorSystem.activeBottle && 
-                    conveyorSystem.isBottleAtStation(conveyorSystem.activeBottle, 'CAPPING')) {
-                    conveyorSystem.releaseBottleToConveyor(conveyorSystem.activeBottle);
-                }
-            } else {
-                // Check for bottle near capping station
-                const nearestBottle = conveyorSystem.getNearestBottleToStation('CAPPING');
-                if (nearestBottle && Math.abs(nearestBottle.position - conveyorSystem.stations.CAPPING) < 50) {
-                    arm.classList.add('active');
-                    status.classList.add('active');
-                    
-                    // Stop bottle for manual capping
-                    conveyorSystem.stopBottleAtStation(nearestBottle, 'CAPPING');
-                    nearestBottle.state = 'capped';
-                    nearestBottle.isActive = true;
-                    conveyorSystem.activeBottle = nearestBottle;
-                    conveyorSystem.updateBottlePositions();
-                    
-                    log("Manual capping activated - bottle stopped at station");
-                } else {
-                    log("ERROR: No bottle near capping station");
-                }
-            }
-        }
-        
-        // Tab switching function
-        function showTab(tabName) {
-            // Hide all tab contents
-            document.querySelectorAll('.tab-content').forEach(content => {
-                content.classList.remove('active');
-            });
-            
-            // Remove active class from all tabs
-            document.querySelectorAll('.tab').forEach(tab => {
-                tab.classList.remove('active');
-            });
-            
-            // Show selected tab content
-            document.getElementById(tabName).classList.add('active');
-            
-            // Add active class to clicked tab
-            event.target.classList.add('active');
-        }
-        
-        // Initialize with enhanced welcome message
-        setTimeout(() => {
-            log("🏭 Physics-Based ICS Bottle Filling Simulator v3.0!");
-            log("🎯 PHYSICS ENGINE FEATURES:");
-            log("⚡ Real-time conveyor belt movement");
-            log("🍼 Bottles move continuously with belt");
-            log("🛑 Stop/start bottles at processing stations");
-            log("🔄 Automatic bottle feeding system");
-            log("📊 Speed ramping and acceleration control");
-            log("");
-            log("🎮 OPERATION:");
-            log("• Bottles move with conveyor belt physics");
-            log("• Production cycle captures bottles at stations");
-            log("• Manual controls work with moving bottles");
-            log("• Speed control affects bottle movement rate");
-            log("• Direction changes affect all bottles");
-            log("");
-            log("⚙️ REALISTIC FEATURES:");
-            log("• Bottles automatically fed onto conveyor");
-            log("• Continuous movement until stopped for processing");
-            log("• Physics-based positioning and timing");
-            log("• Auto-selection of bottles at stations");
-            log("");
-            log("🚀 START OPERATION:");
-            log("1. Set conveyor speed (0-100%)");
-            log("2. Select Forward direction");
-            log("3. Press 'Start Cycle' for automated production");
-            log("4. Watch bottles flow through the system!");
-            log("");
-            log("Ready for realistic conveyor operation!");
-        }, 1000);
-    </script>
+        break;
+      case 'REJECT': O.rej = true; N.t += dt; if (N.t >= 0.5) { N.st = 'RETRACT'; N.t = 0; } break;
+      case 'RETRACT': if (S.pos.rej < 0.05) N.st = 'DONE'; break;
+      case 'DONE': if (!I.pe3) N.st = 'IDLE'; break;
+    }
+    O.conv = P.run && !busy(F) && !busy(C) && !busy(N);
+  }
+  if (!I.auto && I.estopOk) {
+    const m = S.manual;
+    O.conv = m.conv; O.noz = m.noz; O.sv1 = m.sv1; O.chuck = m.cap; O.m3 = m.cap && I.chuckDown; O.rej = m.rej;
+  }
+  if (!I.estopOk) for (const k in O) O[k] = false;
+  S.out = O;
+}
+function placeCap() {
+  S.hopper = Math.max(0, S.hopper - 1);
+  const b = bottleAt(CAP_X);
+  if (b && !b.cap) b.cap = 'placed';
+}
+function finalizeTorque(meas) {
+  const b = bottleAt(CAP_X);
+  if (b && b.cap) { b.torque = S.tqAct; b.cap = 'torqued'; }
+  S.lastTqMeas = meas;
+}
+
+/* ---------- physics (the plant) ---------- */
+function physics(dt, I) {
+  const O = S.out;
+  const mv = (cur, tgt, rate) => tgt ? Math.min(1, cur + rate * dt) : Math.max(0, cur - rate * dt);
+  S.pos.noz = mv(S.pos.noz, O.noz, 2.6);
+  S.pos.chuck = mv(S.pos.chuck, O.chuck, 3.2);
+  S.pos.rej = mv(S.pos.rej, O.rej, 5);
+
+  // conveyor
+  const v = O.conv ? 40 + S.sp.speed * 1.6 : 0;
+  S.convV = v;
+  if (v > 0) {
+    const d = v * dt;
+    S.beltOffset = (S.beltOffset + d) % 24; S.motorAngle += d * 0.08; S.travel += d;
+    for (const b of S.bottles) if (!b.falling) b.x += d;
+    while (S.travel - S.lastSpawn >= PITCH) {
+      S.lastSpawn += PITCH;
+      if (S.infeed) S.bottles.push(mkBottle(SPAWN_X + (S.travel - S.lastSpawn)));
+    }
+  }
+  // filling
+  let flow = 0;
+  if (O.sv1 && !S.faults.valveClosed) flow = 200;
+  if (S.faults.valveLeak) flow = Math.max(flow, 28);
+  if (S.tank.level <= 0.2) flow = 0;
+  S.flow = flow;
+  if (flow > 0) {
+    const dv = flow * dt;
+    S.tank.level = Math.max(0, S.tank.level - dv / TANK_CAP * 100);
+    if (S.fill.st === 'FILL') S.fill.tot += dv;
+    const b = S.bottles.find(b => !b.gone && !b.falling && b.x > FILL_X - 16 && b.x < FILL_X + 18);
+    if (b && !b.cap) {
+      b.vol += dv;
+      if (b.vol > BRIM) { S.puddle += b.vol - BRIM; b.vol = BRIM; b.overflow = 0.8; }
+    } else S.puddle += dv;
+  }
+  if (S.manual.conv === false && S.mode === 'manual' && !O.sv1) {} // no-op
+  // tank inlet
+  if (O.p2 && !S.faults.inletFail) S.tank.level = Math.min(100, S.tank.level + 240 * dt / TANK_CAP * 100);
+  if (O.p2) S.pumpAngle += dt * (S.faults.inletFail ? 0 : 14);
+  // capper
+  if (S.cap.st === 'PLACE') S.capAnim = Math.min(1, S.cap.t / 0.4); else if (S.cap.st !== 'PLACE') S.capAnim = 0;
+  if (O.m3 && I.chuckDown) {
+    S.chuckAngle += dt * 16; S.spin += dt;
+    const b = bottleAt(CAP_X);
+    if (b && b.cap && S.spin > 0.25) S.tqAct += 42 * dt;
+  }
+  if (!O.chuck) S.spin = 0;
+  // reject kicker
+  if (S.pos.rej > 0.85) { const b = bottleAt(INSP_X); if (b) { b.falling = true; b.vy = 0; } }
+  for (const b of S.bottles) {
+    b.age += dt; if (b.overflow > 0) b.overflow -= dt;
+    if (b.falling && !b.gone) {
+      b.vy += 900 * dt; b.yOff += b.vy * dt;
+      if (b.yOff > 78) { b.gone = true; S.binCount++; S.counts.rej++; S.consecRej++; S.completions.push(S.t); }
+    } else if (!b.gone && b.x > END_X + 34) {
+      b.gone = true; S.caseCount++; S.completions.push(S.t);
+      if (defects(b).length) { S.counts.esc++; } else { S.counts.good++; S.consecRej = 0; }
+    }
+  }
+  S.bottles = S.bottles.filter(b => !b.gone);
+  if (S.flash > 0) S.flash -= dt;
+  S.completions = S.completions.filter(t => S.t - t < 60);
+  // historian
+  S.trendT += dt;
+  if (S.trendT >= 0.5) {
+    S.trendT = 0;
+    const h = hmiVals();
+    S.trend.push({ lvl: h.tank, fill: h.lastFill, tq: h.tq });
+    if (S.trend.length > 240) S.trend.shift();
+  }
+}
+
+/* ---------- alarms ---------- */
+function cond(id, active) {
+  let a = S.alarms.find(x => x.id === id && !x.done);
+  if (active) {
+    if (!a) { S.alarms.unshift({ id, ...AL_DEF[id], t: S.t, active: true, acked: false, done: false }); logEv(id.startsWith('MON') ? 'sec' : 'alarm', AL_DEF[id].txt); }
+    else if (!a.active) { a.active = true; a.acked = false; a.t = S.t; }
+  } else if (a && a.active) { a.active = false; if (a.acked) a.done = true; }
+}
+function alarmsScan(I) {
+  if (S.puddle > 150 && !S.latch.spill) S.latch.spill = true;
+  cond('ESTOP', S.estopPressed || S.estopLatched);
+  cond('FILL_TO', S.latch.timeout);
+  cond('SPILL', S.latch.spill);
+  cond('TANK_LL', I.ll);
+  cond('TANK_HH', S.tank.level > 97);
+  cond('CAP_EMPTY', S.cap.st === 'WAIT');
+  cond('HOPPER_LOW', S.hopper < 10);
+  cond('REJ_HIGH', S.consecRej >= 3);
+  cond('MON_FILL', S.def.mon && (S.sp.fill < 480 || S.sp.fill > 520));
+  cond('MON_BYPASS', S.def.mon && S.plc.bypass);
+  cond('MON_HMI', S.def.mon && !!S.spoof);
+  S.alarms = S.alarms.filter(a => !a.done).slice(0, 40);
+  const act = S.alarms.filter(a => a.active);
+  const hi = act.some(a => a.p === 'High') || !I.estopOk;
+  S.stack = {
+    r: hi, rb: S.alarms.some(a => a.p === 'High' && !a.acked),
+    a: !hi && (act.length > 0 || S.mode === 'manual' || (!S.plc.run && I.auto)),
+    g: S.plc.run
+  };
+}
+
+/* ---------- HMI view (can be spoofed) ---------- */
+function hmiVals() {
+  const real = { sp: S.sp.fill, lastFill: S.lastInsp ? S.lastInsp.vol : null, tank: S.tank.level, tq: S.lastTqMeas };
+  if (!S.spoof) return real;
+  return { sp: S.spoof.fill, lastFill: S.lastInsp ? 499 + ((S.t * 7) % 3) : null, tank: real.tank, tq: real.tq };
+}
+
+/* ---------- main step ---------- */
+function step() {
+  S.t += DT;
+  S.btn.start = Math.max(0, S.btn.start - DT); S.btn.stop = Math.max(0, S.btn.stop - DT);
+  const I = readInputs(); S.I = I;
+  plcScan(I, DT);
+  physics(DT, I);
+  alarmsScan(I);
+  S.prev.pe1 = I.pe1; S.prev.pe2 = I.pe2; S.prev.pe3 = I.pe3;
+}
+
+/* ====================================================== */
+/*                     RENDERING                           */
+/* ====================================================== */
+const cv = $('#scene'), ctx = cv.getContext('2d');
+let hover = null, selected = null, showTags = true;
+function resize() {
+  const r = cv.getBoundingClientRect(); const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.width * H / W * dpr));
+}
+window.addEventListener('resize', resize);
+
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function steel(x0, y0, x1, y1, dark) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  if (dark) { g.addColorStop(0, '#5d666f'); g.addColorStop(.35, '#a8b0b8'); g.addColorStop(.6, '#7b848d'); g.addColorStop(1, '#4b535b'); }
+  else { g.addColorStop(0, '#87909a'); g.addColorStop(.3, '#eef1f4'); g.addColorStop(.55, '#b9c1c8'); g.addColorStop(1, '#7b848e'); }
+  return g;
+}
+function txt(s, x, y, opt = {}) {
+  ctx.font = (opt.w || 600) + ' ' + (opt.s || 12) + "px 'Barlow Condensed','Arial Narrow',sans-serif";
+  ctx.textAlign = opt.a || 'center'; ctx.textBaseline = 'middle';
+  if (opt.halo) { ctx.lineWidth = 3; ctx.strokeStyle = opt.halo; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = opt.c || '#1c2630'; ctx.fillText(s, x, y);
+}
+function tag(s, x, y) { if (!showTags) return; const d = isDark(); txt(s, x, y, { s: 12, c: d ? '#c9d3dc' : '#27323d', halo: d ? 'rgba(20,26,32,.85)' : 'rgba(235,238,241,.9)' }); }
+function led(x, y, on, col, r = 3) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = on ? col : '#3a4148'; ctx.fill();
+  if (on) { ctx.save(); ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+}
+function pipe(pts, w = 8) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
+  ctx.strokeStyle = '#6d767f'; ctx.lineWidth = w + 2; ctx.stroke();
+  ctx.strokeStyle = '#c3cad1'; ctx.lineWidth = w; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.stroke();
+}
+
+function drawBackground(d) {
+  let g = ctx.createLinearGradient(0, 0, 0, 440);
+  g.addColorStop(0, d ? '#2a323b' : '#d9dee3'); g.addColorStop(1, d ? '#1f262d' : '#c6ccd2');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 440);
+  // wall panels
+  ctx.strokeStyle = d ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.05)'; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 160) { ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, 380); ctx.stroke(); }
+  ctx.fillStyle = d ? 'rgba(0,0,0,.18)' : 'rgba(0,71,171,.06)'; ctx.fillRect(0, 380, W, 60);
+  // floor
+  g = ctx.createLinearGradient(0, 440, 0, H);
+  g.addColorStop(0, d ? '#262c33' : '#a9b0b7'); g.addColorStop(1, d ? '#181c21' : '#8e959c');
+  ctx.fillStyle = g; ctx.fillRect(0, 440, W, H - 440);
+  ctx.fillStyle = '#e5b815'; ctx.fillRect(0, 452, W, 4);
+}
+
+function drawNetwork(d) {
+  // cable from left (Level 2) to switch, then to PLC
+  ctx.strokeStyle = '#1f6fd1'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(24, 30); ctx.moveTo(75, 44); ctx.lineTo(75, 72); ctx.stroke();
+  rr(24, 18, 104, 26, 4); ctx.fillStyle = d ? '#39424c' : '#4a535c'; ctx.fill();
+  for (let i = 0; i < 8; i++) { ctx.fillStyle = '#1c2228'; ctx.fillRect(32 + i * 11, 30, 8, 8); led(36 + i * 11, 25, i < 3 && (Math.floor(S.t * 6 + i) % 2 === 0), '#3be37f', 1.6); }
+  tag('OT switch SW-1', 76, 52 + 0);
+  if (S.def.fw) { // firewall icon
+    ctx.fillStyle = '#00a86b'; ctx.beginPath(); ctx.moveTo(10, 18); ctx.lineTo(19, 22); ctx.lineTo(19, 31); ctx.quadraticCurveTo(15, 39, 10, 42); ctx.quadraticCurveTo(5, 39, 1, 31); ctx.lineTo(1, 22); ctx.closePath(); ctx.fill();
+    txt('FW', 10, 30, { s: 9, c: '#fff', w: 700 });
+  }
+  txt('to HMI-1 and Level 2', 6, 8, { s: 11, a: 'left', c: d ? '#9aa6b2' : '#56626e', w: 500 });
+}
+
+function drawPLC(d) {
+  const P = S.plc, I = S.I || {}, O = S.out || {};
+  rr(18, 72, 114, 236, 5); ctx.fillStyle = steel(18, 0, 132, 0, d); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke();
+  rr(28, 86, 94, 120, 4); ctx.fillStyle = '#1a2026'; ctx.fill();
+  // rack modules
+  const mods = [
+    { x: 32, c: '#3c4650', leds: [['RUN', true, '#3be37f'], ['FLT', P.faultHold, '#ff4d5e'], ['COM', Math.floor(S.t * 5) % 2 === 0, '#ffb020']] },
+    { x: 54, c: '#2f3942', bits: [S.btn.start > 0, S.btn.stop > 0, I.estopOk, I.auto, I.pe1, I.pe2, I.pe3, I.nozDown, I.chuckDown, I.capPresent, I.lsl, I.lsh, I.spill] },
+    { x: 76, c: '#2f3942', bits: [O.conv, O.sv1, O.noz, O.p2, O.capEsc, O.chuck, O.m3, O.rej, S.stack && S.stack.g, S.stack && S.stack.a, S.stack && S.stack.r] },
+    { x: 98, c: '#38424c', leds: [['LNK', true, '#3be37f'], ['ACT', Math.floor(S.t * 9) % 3 === 0, '#3be37f']] }
+  ];
+  for (const m of mods) {
+    ctx.fillStyle = m.c; ctx.fillRect(m.x, 92, 20, 108);
+    if (m.leds) m.leds.forEach((l, i) => { led(m.x + 10, 104 + i * 14, l[1], l[2], 2.6); });
+    if (m.bits) m.bits.forEach((b, i) => led(m.x + 6 + (i % 2) * 8, 102 + Math.floor(i / 2) * 13, !!b, '#3be37f', 2.2));
+  }
+  txt('PLC-1', 75, 220, { s: 13, c: d ? '#e9eef2' : '#1c2630' });
+  // door handle + vents
+  ctx.fillStyle = '#2b3138'; ctx.fillRect(116, 230, 5, 22);
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(34, 244 + i * 10, 60, 3); }
+  // packets
+  const now = performance.now();
+  S.packets = S.packets.filter(p => now - p.t0 < 2200);
+  for (const p of S.packets) {
+    const k = Math.min(1, (now - p.t0) / 1000);
+    const path = [[0, 30], [75, 30], [75, 72], [75, 150]];
+    const stopAt = p.blocked === 'fw' ? 0.08 : 1;
+    const kk = Math.min(k, stopAt);
+    const seg = kk * 3, i = Math.min(2, Math.floor(seg)), f = seg - i;
+    const x = path[i][0] + (path[i + 1][0] - path[i][0]) * f, y = path[i][1] + (path[i + 1][1] - path[i][1]) * f;
+    ctx.fillStyle = '#ff3b4f'; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    if (k >= stopAt && p.blocked) { ctx.strokeStyle = '#00a86b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x - 7, y + 7); ctx.stroke(); }
+  }
+}
+
+function drawStack() {
+  const x = 1240, st = S.stack || {};
+  ctx.fillStyle = '#5b636b'; ctx.fillRect(x - 3, 150, 6, 140);
+  const blinkOn = Math.floor(performance.now() / 400) % 2 === 0;
+  const seg = [['#c8102e', st.r && (!st.rb || blinkOn)], ['#f2a900', st.a], ['#00a86b', st.g]];
+  seg.forEach((s, i) => {
+    const y = 60 + i * 28;
+    const g = ctx.createLinearGradient(x - 14, 0, x + 14, 0);
+    if (s[1]) { g.addColorStop(0, s[0]); g.addColorStop(.4, '#fff'); g.addColorStop(.55, s[0]); g.addColorStop(1, s[0]); }
+    else { g.addColorStop(0, '#5a5f64'); g.addColorStop(.4, '#9aa0a6'); g.addColorStop(1, '#4b5055'); }
+    rr(x - 14, y, 28, 26, 3); ctx.fillStyle = g; ctx.fill();
+    if (s[1]) { ctx.save(); ctx.globalAlpha = .25; ctx.fillStyle = s[0]; ctx.beginPath(); ctx.arc(x, y + 13, 30, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  });
+  rr(x - 15, 52, 30, 8, 3); ctx.fillStyle = '#3c4249'; ctx.fill();
+  rr(x - 15, 144, 30, 8, 2); ctx.fillStyle = '#3c4249'; ctx.fill();
+  tag('Stack light', x, 40);
+}
+
+function drawFillerBack(d) {
+  // columns + crossbeam
+  for (const cx of [446, 594]) { ctx.fillStyle = steel(cx - 5, 0, cx + 5, 0, d); ctx.fillRect(cx - 5, 118, 10, 322); }
+  ctx.fillStyle = steel(0, 118, 0, 128, d); ctx.fillRect(440, 118, 160, 9);
+  // inlet pipe + pump
+  pipe([[330, 0], [330, 70], [450, 70]]);
+  if (S.out.p2 && !S.faults.inletFail) {
+    ctx.save(); ctx.setLineDash([6, 10]); ctx.lineDashOffset = -S.t * 40; ctx.strokeStyle = 'rgba(80,170,255,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(344, 70); ctx.lineTo(448, 70); ctx.stroke(); ctx.restore();
+  }
+  ctx.beginPath(); ctx.arc(330, 70, 16, 0, Math.PI * 2); ctx.fillStyle = S.faults.inletFail && S.out.p2 ? '#8a3b3b' : '#2f6aa8'; ctx.fill();
+  ctx.strokeStyle = '#1b3f66'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.save(); ctx.translate(330, 70); ctx.rotate(S.pumpAngle); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI * 2 / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(10, 0); ctx.stroke(); } ctx.restore();
+  led(346, 54, S.out.p2, '#3be37f', 3);
+  tag('P-102', 330, 98);
+  txt('from batch tank', 336, 8, { s: 11, a: 'left', c: d ? '#9aa6b2' : '#56626e', w: 500 });
+  // tank
+  const tx = 452, tw = 136, ty = 26, th = 92;
+  ctx.fillStyle = steel(tx, 0, tx + tw, 0, d);
+  ctx.beginPath(); ctx.moveTo(tx, ty + 14); ctx.quadraticCurveTo(tx + tw / 2, ty - 12, tx + tw, ty + 14); ctx.lineTo(tx + tw, ty + th); ctx.lineTo(tx, ty + th); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(tx, ty + 50, tw, 2);
+  // sight glass
+  const gx = tx + tw - 18, gy0 = ty + 18, gy1 = ty + th - 6, lv = S.tank.level / 100;
+  rr(gx, gy0, 9, gy1 - gy0, 4); ctx.fillStyle = 'rgba(220,235,245,.7)'; ctx.fill();
+  const pr = PRODUCTS[S.product];
+  ctx.save(); rr(gx, gy0, 9, gy1 - gy0, 4); ctx.clip(); ctx.fillStyle = pr.liq; const lh = (gy1 - gy0) * lv; ctx.fillRect(gx, gy1 - lh, 9, lh); ctx.restore();
+  ctx.strokeStyle = '#5c656d'; rr(gx, gy0, 9, gy1 - gy0, 4); ctx.stroke();
+  txt('T-101', tx + 52, ty + 36, { s: 15, c: '#2a3540' });
+  txt(Math.round(S.tank.level) + '%', tx + 52, ty + 66, { s: 20, c: '#0b3a7a', w: 700 });
+  // level transmitter
+  ctx.fillStyle = '#2d6ab0'; rr(tx + 14, ty - 18, 30, 18, 3); ctx.fill();
+  ctx.fillStyle = '#c9f7d9'; ctx.fillRect(tx + 18, ty - 15, 22, 9);
+  txt(Math.round(S.tank.level), tx + 29, ty - 10.5, { s: 9, c: '#123', w: 700 });
+  tag('LT-101', tx + 66, ty - 9);
+  // outlet, valve, meter
+  pipe([[FILL_X, ty + th], [FILL_X, 160]], 7);
+  // valve body (bow-tie)
+  const vy = 133;
+  ctx.fillStyle = S.faults.valveClosed && S.out.sv1 ? '#a13a3a' : '#4d5862';
+  ctx.beginPath(); ctx.moveTo(FILL_X - 12, vy - 7); ctx.lineTo(FILL_X, vy); ctx.lineTo(FILL_X - 12, vy + 7); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(FILL_X + 12, vy - 7); ctx.lineTo(FILL_X, vy); ctx.lineTo(FILL_X + 12, vy + 7); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.translate(FILL_X, vy); ctx.rotate(Math.PI / 2);
+  ctx.beginPath(); ctx.moveTo(-12, -7); ctx.lineTo(0, 0); ctx.lineTo(-12, 7); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(12, -7); ctx.lineTo(0, 0); ctx.lineTo(12, 7); ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#1d2a36'; rr(FILL_X - 34, vy - 9, 18, 18, 2); ctx.fill();
+  led(FILL_X - 25, vy, S.out.sv1, '#3be37f', 3);
+  tag('SV-101', FILL_X - 52, vy);
+  // flow meter
+  rr(FILL_X - 13, 146, 26, 14, 3); ctx.fillStyle = '#2b5f95'; ctx.fill();
+  ctx.fillStyle = '#c9f7d9'; ctx.fillRect(FILL_X - 10, 149, 20, 8);
+  txt(String(Math.round(S.fill.tot)), FILL_X, 153.5, { s: 8.5, c: '#123', w: 700 });
+  tag('FT-101', FILL_X + 78, 153);
+  // pneumatic cylinder for nozzle
+  const dz = S.pos.noz * 40;
+  ctx.fillStyle = steel(540, 0, 556, 0, d); rr(540, 126, 16, 42, 3); ctx.fill();
+  ctx.fillStyle = '#c8cfd5'; ctx.fillRect(546, 168, 4, dz + 4);
+}
+
+function drawNozzle(d) {
+  const dz = S.pos.noz * 40;
+  // flexible hose
+  ctx.strokeStyle = '#7d8790'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(FILL_X, 160); ctx.bezierCurveTo(FILL_X + 14, 160 + dz * .3, FILL_X - 14, 160 + dz * .7, FILL_X, 162 + dz); ctx.stroke();
+  ctx.fillStyle = steel(FILL_X - 10, 0, FILL_X + 10, 0, d); rr(FILL_X - 10, 160 + dz, 20, 22, 3); ctx.fill();
+  ctx.fillStyle = '#9aa3ab'; ctx.fillRect(FILL_X - 5, 182 + dz, 10, 8);
+  ctx.fillStyle = '#6f7880'; ctx.fillRect(FILL_X + 10, 170 + dz, 38, 5);
+  tag('Nozzle', FILL_X - 34, 176 + dz);
+  // stream
+  if (S.flow > 0) {
+    const tip = 190 + dz;
+    const b = S.bottles.find(b => !b.falling && b.x > FILL_X - 16 && b.x < FILL_X + 18);
+    let end = 440;
+    if (b && !b.cap) end = Math.max(tip, BELT_Y - Math.min(b.vol, BRIM) / BRIM * 110);
+    const pr = PRODUCTS[S.product];
+    ctx.save(); ctx.globalAlpha = S.flow > 50 ? .95 : .6;
+    ctx.fillStyle = pr.liq; ctx.fillRect(FILL_X - (S.flow > 50 ? 2.5 : 1), tip, S.flow > 50 ? 5 : 2, end - tip);
+    ctx.setLineDash([3, 7]); ctx.lineDashOffset = -S.t * 120; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(FILL_X, tip); ctx.lineTo(FILL_X, end); ctx.stroke(); ctx.restore();
+  }
+}
+
+function drawCapperBack(d) {
+  // tower column + arm
+  ctx.fillStyle = steel(CAP_X + 40, 0, CAP_X + 52, 0, d); ctx.fillRect(CAP_X + 40, 24, 12, 416);
+  ctx.fillStyle = steel(0, 24, 0, 34, d); ctx.fillRect(CAP_X - 16, 24, 68, 10);
+  // hopper
+  const hx = 604, hy = 30;
+  ctx.fillStyle = steel(hx, 0, hx + 96, 0, d);
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 96, hy); ctx.lineTo(hx + 96, hy + 38); ctx.lineTo(hx + 58, hy + 66); ctx.lineTo(hx + 38, hy + 66); ctx.lineTo(hx, hy + 38); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.stroke();
+  // window with caps
+  rr(hx + 10, hy + 6, 76, 28, 3); ctx.fillStyle = 'rgba(25,32,40,.75)'; ctx.fill();
+  const pr = PRODUCTS[S.product], nCaps = Math.min(30, Math.ceil(S.hopper / 3));
+  for (let i = 0; i < nCaps; i++) {
+    const cx = hx + 16 + (i % 10) * 7, cy = hy + 29 - Math.floor(i / 10) * 8;
+    ctx.fillStyle = pr.cap; ctx.beginPath(); ctx.arc(cx, cy, 3.6, 0, Math.PI * 2); ctx.fill();
+  }
+  tag('Cap hopper (' + S.hopper + ')', hx + 48, hy - 8);
+  // chute
+  const cx0 = hx + 48, cy0 = hy + 66, cx1 = CAP_X - 34, cy1 = 196;
+  ctx.strokeStyle = '#7e8891'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx0 - 7, cy0); ctx.quadraticCurveTo(cx0 - 7, cy1 - 10, cx1 - 8, cy1 + 6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx0 + 7, cy0); ctx.quadraticCurveTo(cx0 + 7, cy1 - 24, cx1 + 4, cy1 - 8); ctx.stroke();
+  if (S.hopper > 0) {
+    for (let i = 0; i < 3; i++) {
+      const k = 0.25 + i * 0.25, x = (1 - k) * (1 - k) * cx0 + 2 * (1 - k) * k * cx0 + k * k * cx1, y = (1 - k) * (1 - k) * cy0 + 2 * (1 - k) * k * (cy1 - 16) + k * k * cy1;
+      if (S.faults.capJam && i === 1) { ctx.save(); ctx.translate(x, y); ctx.rotate(1.1); ctx.fillStyle = pr.cap; ctx.fillRect(-8, -5, 16, 10); ctx.restore(); }
+      else if (!(S.faults.capJam && i > 1)) { ctx.fillStyle = pr.cap; ctx.fillRect(x - 8, y - 5, 16, 10); }
+    }
+  }
+  if (S.faults.capJam) { ctx.strokeStyle = '#ff3b4f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx0 + 10, 150, 14, 0, Math.PI * 2); ctx.stroke(); }
+  // escapement
+  rr(cx1 - 12, cy1 - 8, 22, 18, 3); ctx.fillStyle = '#4a545e'; ctx.fill();
+  led(cx1 - 1, cy1 + 1, S.out.capEsc, '#3be37f', 2.6);
+  // cylinder
+  ctx.fillStyle = steel(CAP_X - 12, 0, CAP_X + 12, 0, d); rr(CAP_X - 12, 34, 24, 66, 3); ctx.fill();
+}
+
+function drawCapperHead(d) {
+  const dz = S.pos.chuck * 36, pr = PRODUCTS[S.product];
+  ctx.fillStyle = '#c8cfd5'; ctx.fillRect(CAP_X - 3, 100, 6, dz + 2);
+  // motor
+  rr(CAP_X - 20, 100 + dz, 40, 30, 4); ctx.fillStyle = '#2c5b8f'; ctx.fill();
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(CAP_X - 16, 104 + dz + i * 5, 32, 2); }
+  led(CAP_X + 14, 106 + dz, S.out.m3, '#3be37f', 2.6);
+  ctx.fillStyle = '#9aa3ab'; ctx.fillRect(CAP_X - 4, 130 + dz, 8, 16);
+  // chuck with rotating ridges
+  ctx.save(); rr(CAP_X - 15, 146 + dz, 30, 34, 4); ctx.clip();
+  ctx.fillStyle = steel(CAP_X - 15, 0, CAP_X + 15, 0, d); ctx.fillRect(CAP_X - 15, 146 + dz, 30, 34);
+  const off = (S.chuckAngle * 12) % 7;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; for (let x = -21 + off; x < 21; x += 7) ctx.fillRect(CAP_X + x, 146 + dz, 2, 34);
+  ctx.restore();
+  if (S.out.m3) { ctx.strokeStyle = 'rgba(0,168,107,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CAP_X, 163 + dz, 24, -2.6, -0.6); ctx.stroke(); }
+  tag('M-103', CAP_X - 40, 115 + dz);
+  // cap in transit
+  if (S.capAnim > 0 && S.capAnim < 1) {
+    const k = S.capAnim, x = (CAP_X - 34) + 34 * k, y = 196 + (BELT_Y - 118 - 196) * k - Math.sin(k * Math.PI) * 10;
+    drawCap(x, y, pr.cap, 0.4 * (1 - k));
+  }
+}
+
+function drawCamera(d) {
+  ctx.fillStyle = steel(INSP_X + 52, 0, INSP_X + 62, 0, d); ctx.fillRect(INSP_X + 52, 80, 10, 360);
+  ctx.fillStyle = steel(0, 106, 0, 114, d); ctx.fillRect(INSP_X - 6, 106, 68, 8);
+  rr(INSP_X - 18, 114, 36, 28, 4); ctx.fillStyle = '#272f37'; ctx.fill();
+  led(INSP_X + 11, 121, true, '#3be37f', 2);
+  ctx.fillStyle = '#11161b'; ctx.fillRect(INSP_X - 9, 142, 18, 8);
+  rr(INSP_X - 14, 150, 28, 5, 2); ctx.fillStyle = S.flash > 0 ? '#e9fbff' : '#59636c'; ctx.fill();
+  tag('VS-103', INSP_X - 40, 128);
+  if (S.flash > 0) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, S.flash * 3) * .35;
+    const g = ctx.createLinearGradient(0, 155, 0, BELT_Y); g.addColorStop(0, '#e7fbff'); g.addColorStop(1, 'rgba(231,251,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(INSP_X - 12, 155); ctx.lineTo(INSP_X + 12, 155); ctx.lineTo(INSP_X + 44, BELT_Y); ctx.lineTo(INSP_X - 44, BELT_Y); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  // inspection result readout
+  if (S.lastInsp) {
+    const ok = !S.lastInsp.fail;
+    rr(INSP_X - 84, 56, 168, 40, 5); ctx.fillStyle = d ? 'rgba(15,20,26,.85)' : 'rgba(255,255,255,.88)'; ctx.fill();
+    ctx.strokeStyle = ok ? '#00a86b' : '#c8102e'; ctx.lineWidth = 2; ctx.stroke();
+    txt(ok ? 'Pass' : 'Fail', INSP_X - 76, 67, { s: 14, a: 'left', c: ok ? '#00a86b' : '#e0384f', w: 700 });
+    txt(Math.round(S.lastInsp.vol) + ' mL, ' + S.lastInsp.torque.toFixed(1) + ' in-lb', INSP_X - 76, 84, { s: 12, a: 'left', c: d ? '#d6dee5' : '#1c2630', w: 500 });
+    if (!ok) txt(S.lastInsp.reason, INSP_X - 46, 67, { s: 11, a: 'left', c: '#e0384f', w: 600 });
+  }
+}
+
+function drawConveyor(d) {
+  // legs
+  for (const lx of [200, 460, 700, 940, 1170]) { ctx.fillStyle = steel(lx - 5, 0, lx + 5, 0, d); ctx.fillRect(lx - 5, BELT_Y + 26, 10, 414 - BELT_Y); ctx.fillStyle = '#3d444b'; ctx.fillRect(lx - 10, 436, 20, 6); }
+  // back rail
+  ctx.fillStyle = 'rgba(150,160,170,.7)'; ctx.fillRect(140, BELT_Y - 64, END_X - 140, 3);
+  // belt top
+  ctx.fillStyle = '#2b3036'; ctx.fillRect(140, BELT_Y, END_X - 140, 10);
+  ctx.fillStyle = 'rgba(255,255,255,.08)';
+  for (let x = 140 + S.beltOffset; x < END_X; x += 24) ctx.fillRect(x, BELT_Y + 1, 2, 8);
+  // side frame
+  ctx.fillStyle = steel(0, BELT_Y + 10, 0, BELT_Y + 30, d); ctx.fillRect(132, BELT_Y + 10, END_X - 124, 20);
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(132, BELT_Y + 29, END_X - 124, 2);
+  for (const ex of [142, END_X - 2]) { ctx.beginPath(); ctx.arc(ex, BELT_Y + 6, 7, 0, Math.PI * 2); ctx.fillStyle = '#59626b'; ctx.fill(); }
+  tag('CV-101', 300, BELT_Y + 20);
+  // motor
+  rr(146, BELT_Y + 34, 56, 32, 4); ctx.fillStyle = '#2c5b8f'; ctx.fill();
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(152 + i * 7, BELT_Y + 38, 3, 24); }
+  ctx.beginPath(); ctx.arc(210, BELT_Y + 50, 11, 0, Math.PI * 2); ctx.fillStyle = '#4a545e'; ctx.fill();
+  ctx.save(); ctx.translate(210, BELT_Y + 50); ctx.rotate(S.motorAngle); ctx.strokeStyle = '#cfd6dc'; ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(8, 0); ctx.stroke(); } ctx.restore();
+  led(196, BELT_Y + 72, S.out.conv, '#3be37f', 3);
+  tag('M-101', 174, BELT_Y + 82);
+  txt('from depalletizer', 145, BELT_Y - 76, { s: 11, a: 'left', c: d ? '#9aa6b2' : '#56626e', w: 500 });
+}
+
+function bottlePath(x, base) {
+  ctx.beginPath();
+  ctx.moveTo(x - 18, base);
+  ctx.quadraticCurveTo(x - 22, base, x - 22, base - 6);
+  ctx.lineTo(x - 22, base - 72);
+  ctx.bezierCurveTo(x - 22, base - 90, x - 9, base - 90, x - 8, base - 100);
+  ctx.lineTo(x - 8, base - 112); ctx.lineTo(x + 8, base - 112); ctx.lineTo(x + 8, base - 100);
+  ctx.bezierCurveTo(x + 9, base - 90, x + 22, base - 90, x + 22, base - 72);
+  ctx.lineTo(x + 22, base - 6);
+  ctx.quadraticCurveTo(x + 22, base, x + 18, base);
+  ctx.closePath();
+}
+function drawCap(x, top, col, tilt = 0) {
+  ctx.save(); ctx.translate(x, top + 7); ctx.rotate(tilt);
+  const g = ctx.createLinearGradient(-11, 0, 11, 0);
+  g.addColorStop(0, col); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(.5, col); g.addColorStop(1, col);
+  rr(-11, -7, 22, 14, 2); ctx.fillStyle = col; ctx.fill(); ctx.fillStyle = g; ctx.globalAlpha = .55; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; for (let i = -9; i <= 9; i += 3) ctx.fillRect(i, -5, 1, 11);
+  ctx.restore();
+}
+function drawBottle(b, x, base, alpha = 1, rot = 0) {
+  const pr = PRODUCTS[S.product];
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (rot) { ctx.translate(x, base - 50); ctx.rotate(rot); ctx.translate(-x, -(base - 50)); }
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(x, base + 1, 22, 3, 0, 0, Math.PI * 2); ctx.fill();
+  bottlePath(x, base);
+  let g = ctx.createLinearGradient(x - 22, 0, x + 22, 0);
+  g.addColorStop(0, 'rgba(150,185,205,.45)'); g.addColorStop(.25, 'rgba(255,255,255,.22)'); g.addColorStop(.6, 'rgba(190,215,230,.14)'); g.addColorStop(1, 'rgba(110,140,160,.45)');
+  ctx.fillStyle = g; ctx.fill();
+  if (b.vol > 1) {
+    ctx.save(); bottlePath(x, base); ctx.clip();
+    const h = Math.min(b.vol, BRIM) / BRIM * 110, top = base - h;
+    ctx.fillStyle = pr.liq; ctx.fillRect(x - 24, top, 48, h + 2);
+    const sh = ctx.createLinearGradient(x - 22, 0, x + 22, 0);
+    sh.addColorStop(0, 'rgba(0,0,0,.2)'); sh.addColorStop(.33, 'rgba(255,255,255,.14)'); sh.addColorStop(1, 'rgba(0,0,0,.24)');
+    ctx.fillStyle = sh; ctx.fillRect(x - 24, top, 48, h + 2);
+    ctx.fillStyle = pr.surf; ctx.fillRect(x - 24, top, 48, 2);
+    ctx.restore();
+  }
+  // label
+  ctx.fillStyle = pr.label; ctx.fillRect(x - 22, base - 60, 44, 26);
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x - 22, base - 60, 44, 3);
+  ctx.fillStyle = '#00a86b'; ctx.fillRect(x - 22, base - 38, 44, 3);
+  txt(pr.text, x, base - 48, { s: 11, c: '#fff', w: 700 });
+  bottlePath(x, base); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(55,85,105,.6)'; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 15, base - 10); ctx.lineTo(x - 15, base - 30); ctx.moveTo(x - 15, base - 64); ctx.lineTo(x - 15, base - 72); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 5, base - 96); ctx.lineTo(x - 5, base - 108); ctx.stroke();
+  ctx.fillStyle = 'rgba(200,220,232,.7)'; ctx.fillRect(x - 10, base - 104, 20, 3);
+  if (b.overflow > 0) {
+    ctx.fillStyle = pr.liq;
+    for (const sx of [-21, 19]) { ctx.fillRect(x + sx, base - 100 + (0.8 - b.overflow) * 60, 2, 30); }
+  }
+  if (b.cap) drawCap(x, base - 124 - (b.cap === 'placed' ? 3 : 0), pr.cap, b.cap === 'placed' ? 0.12 : 0);
+  ctx.restore();
+}
+
+function drawPE(X, on, id, blocked) {
+  const y = BELT_Y - 26;
+  ctx.fillStyle = '#6f7880'; ctx.fillRect(X - 2, y + 6, 4, 18);
+  rr(X - 10, y - 6, 20, 12, 2); ctx.fillStyle = '#ffcc00'; ctx.fill();
+  ctx.fillStyle = '#1c2228'; ctx.fillRect(X - 6, y - 3, 6, 6);
+  led(X + 5, y, on, '#ff9a1f', 2.4);
+  if (blocked) { ctx.fillStyle = 'rgba(80,60,40,.85)'; ctx.beginPath(); ctx.arc(X - 3, y, 5, 0, Math.PI * 2); ctx.fill(); }
+  if (on) { ctx.save(); ctx.globalAlpha = .55; ctx.fillStyle = '#ff2a2a'; ctx.beginPath(); ctx.arc(X, y - 3, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  tag(id, X, y + 34);
+}
+
+function drawRejectBin(front, d) {
+  const x0 = INSP_X - 48, y0 = 372;
+  if (!front) {
+    ctx.fillStyle = d ? '#3c2f22' : '#5d4632'; ctx.fillRect(x0, y0, 96, 66);
+  } else {
+    ctx.fillStyle = '#c8102e'; ctx.fillRect(x0, y0 + 26, 96, 40);
+    ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(x0, y0 + 26, 96, 4);
+    txt('Reject ' + S.binCount, INSP_X, y0 + 48, { s: 14, c: '#fff' });
+  }
+}
+function drawKicker(d) {
+  const k = S.pos.rej, y = BELT_Y - 50;
+  ctx.fillStyle = steel(INSP_X + 26, 0, INSP_X + 60, 0, d); rr(INSP_X + 24, y - 8, 30, 16, 3); ctx.fill();
+  ctx.fillStyle = '#c8cfd5'; ctx.fillRect(INSP_X + 6 - 0, y - 2, 18, 4);
+  ctx.save(); ctx.globalAlpha = .9; ctx.fillStyle = '#e07b00';
+  const r = 7 + k * 10; ctx.beginPath(); ctx.ellipse(INSP_X + 6, y, r * .6, r, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  tag('Y-105', INSP_X + 40, y - 16);
+}
+function drawCase(d) {
+  ctx.fillStyle = '#5b636b'; ctx.fillRect(1206, 362, 6, 78); ctx.fillRect(1266, 362, 6, 78);
+  ctx.fillStyle = d ? '#7a5a36' : '#b58a55'; ctx.fillRect(1202, 300, 74, 62);
+  ctx.fillStyle = d ? '#8d6a42' : '#c99d64';
+  ctx.beginPath(); ctx.moveTo(1202, 300); ctx.lineTo(1188, 284); ctx.lineTo(1214, 284); ctx.lineTo(1222, 300); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(1202, 320, 74, 2);
+  txt('Case ' + S.caseCount, 1239, 336, { s: 13, c: '#2a1b0c' });
+}
+function drawPuddle() {
+  if (S.puddle < 2) return;
+  const pr = PRODUCTS[S.product], r = Math.min(130, 10 + Math.sqrt(S.puddle) * 3.2);
+  ctx.save(); ctx.globalAlpha = .8; ctx.fillStyle = pr.liq;
+  ctx.beginPath(); ctx.ellipse(FILL_X, 448, r, Math.min(12, 3 + r * .08), 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = .5; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(FILL_X - r * .3, 446, r * .25, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  if (S.puddle > 150) tag('LS-104 spill', FILL_X + r + 30, 446);
+}
+
+const DEVICES = [
+  { id: 'plc', x: 18, y: 72, w: 114, h: 236, name: 'PLC-1 controller cabinet', lvl: 'Level 1', addr: 'IP 10.10.20.10, Modbus/TCP port 502', desc: 'Scans inputs, solves the ladder program every 20 ms and writes outputs. The I/O module LEDs mirror field signals: green input LEDs show sensors, output LEDs show what the PLC is commanding.', val: () => (S.plc.run ? 'Line RUN bit set' : 'Line RUN bit clear') + (S.plc.faultHold ? ', fault hold active' : '') },
+  { id: 'switch', x: 22, y: 14, w: 108, h: 34, name: 'OT switch SW-1', lvl: 'Level 1–2 network', addr: 'Managed Ethernet switch', desc: 'Carries Modbus/TCP between HMI-1, the engineering workstation and PLC-1. Modbus has no authentication, so anything that can reach port 502 on the PLC can read and write it.', val: () => S.def.fw ? 'FW-1 allow-list enforced upstream' : 'No filtering between Level 2 and the PLC' },
+  { id: 'tank', x: 452, y: 6, w: 136, h: 112, name: 'Product tank T-101 with level transmitter LT-101', lvl: 'Level 0', addr: 'LT_TANK at I:1/0, Modbus 30001', desc: 'Holds product above the filler. LT-101 sends a 4–20 mA level signal. Low (25%) and high (85%) switch points cycle the inlet pump; low-low (8%) inhibits filling.', val: () => 'Level ' + S.tank.level.toFixed(1) + '%' },
+  { id: 'pump', x: 312, y: 52, w: 36, h: 38, name: 'Inlet pump P-102', lvl: 'Level 0', addr: 'P2_INLET at O:0/3, Modbus coil 00004', desc: 'Transfers product from the batch tank to T-101 when the level falls below the low switch, until the high switch trips.', val: () => (S.out.p2 ? 'Commanded ON' : 'OFF') + (S.faults.inletFail && S.out.p2 ? ' but no flow (failed)' : '') },
+  { id: 'valve', x: FILL_X - 36, y: 124, w: 50, h: 20, name: 'Fill valve SV-101', lvl: 'Level 0', addr: 'SV1_FILL at O:0/1, Modbus coil 00002', desc: 'A 24 VDC solenoid valve that opens product flow to the nozzle. Its LED shows the coil is energized, which is not proof the valve actually opened.', val: () => (S.out.sv1 ? 'Coil energized' : 'Coil off') + ', flow ' + S.flow + ' mL/s' },
+  { id: 'ft', x: FILL_X - 14, y: 144, w: 28, h: 18, name: 'Flow meter FT-101', lvl: 'Level 0', addr: 'FT_TOT at I:1/1, Modbus 30002', desc: 'Measures and totalizes product into each bottle. The PLC closes SV-101 when the total reaches SP_FILL.', val: () => 'Totalizer ' + Math.round(S.fill.tot) + ' mL' },
+  { id: 'nozzle', x: FILL_X - 12, y: 160, w: 50, h: 72, name: 'Fill nozzle and cylinder', lvl: 'Level 0', addr: 'NOZ_CYL at O:0/2, NOZ_DOWN at I:0/7', desc: 'A pneumatic cylinder lowers the nozzle into the bottle neck. A reed switch confirms the down position before the valve may open.', val: () => 'Position ' + Math.round(S.pos.noz * 100) + '% down' },
+  { id: 'pe1', x: FILL_X - 12, y: BELT_Y - 34, w: 24, h: 24, name: 'Photo-eye PE-101 (filler)', lvl: 'Level 0', addr: 'PE1_FILL at I:0/4, Modbus 10005', desc: 'A diffuse photoelectric sensor that detects a bottle under the filler. Its rising edge starts the fill cycle.', val: () => S.I && S.I.pe1 ? 'Detecting a bottle' : 'Clear' },
+  { id: 'pe2', x: CAP_X - 12, y: BELT_Y - 34, w: 24, h: 24, name: 'Photo-eye PE-102 (capper)', lvl: 'Level 0', addr: 'PE2_CAP at I:0/5, Modbus 10006', desc: 'Detects a bottle under the capping head and starts the capping cycle.', val: () => S.I && S.I.pe2 ? 'Detecting a bottle' : 'Clear' },
+  { id: 'pe3', x: INSP_X - 12, y: BELT_Y - 34, w: 24, h: 24, name: 'Photo-eye PE-103 (inspection)', lvl: 'Level 0', addr: 'PE3_INSP at I:0/6, Modbus 10007', desc: 'Triggers the vision system snapshot when a bottle is in position.', val: () => S.I && S.I.pe3 ? 'Detecting a bottle' : 'Clear' },
+  { id: 'hopper', x: 604, y: 22, w: 96, h: 176, name: 'Cap hopper, chute and escapement', lvl: 'Level 0', addr: 'CAP_PRESENT at I:0/9, CAP_ESC at O:0/4', desc: 'Caps slide down the chute. The escapement releases exactly one cap onto each bottle. A sensor confirms a cap is waiting.', val: () => S.hopper + ' caps, cap present ' + (S.I && S.I.capPresent ? 'ON' : 'OFF') },
+  { id: 'capper', x: CAP_X - 22, y: 34, w: 44, h: 186, name: 'Capping head with chuck motor M-103', lvl: 'Level 0', addr: 'M3_CHUCK at O:0/6, TQ_CHUCK at I:1/2 (30003)', desc: 'Lowers onto the cap and spins until the torque transducer reports SP_TORQUE. The PLC only knows the measured torque, not the true torque.', val: () => 'Measured ' + (S.I ? S.I.tqMeas : 0).toFixed(1) + ' in-lb, actual ' + S.tqAct.toFixed(1) + ' in-lb' },
+  { id: 'camera', x: INSP_X - 20, y: 106, w: 82, h: 52, name: 'Vision system VS-103', lvl: 'Level 0–1 smart sensor', addr: 'INSP_FAIL at I:0/13', desc: 'Checks fill height and cap seal against the product spec (500 ±12 mL, 12–22 in-lb). It uses its own recipe limits, so it can catch a bad PLC setpoint.', val: () => S.lastInsp ? (S.lastInsp.fail ? 'Last bottle failed: ' + S.lastInsp.reason : 'Last bottle passed') : 'No bottle inspected yet' },
+  { id: 'kicker', x: INSP_X + 20, y: BELT_Y - 66, w: 40, h: 30, name: 'Reject kicker Y-105', lvl: 'Level 0', addr: 'Y_REJECT at O:0/7, bypass coil 00050', desc: 'A fast pneumatic pusher that removes failed bottles into the reject bin.', val: () => (S.out.rej ? 'Extending' : 'Retracted') + (S.plc.bypass ? ', bypass forced ON' : '') },
+  { id: 'conv', x: 140, y: BELT_Y, w: 1060, h: 32, name: 'Conveyor CV-101 driven by M-101', lvl: 'Level 0', addr: 'M1_CONV at O:0/0, speed SP at 40002', desc: 'Indexes bottles between stations. It only runs when RUN is set and every station is idle or done.', val: () => S.convV > 0 ? 'Running at ' + Math.round(S.convV) + ' mm/s' : 'Stopped' },
+  { id: 'motor', x: 144, y: BELT_Y + 32, w: 80, h: 40, name: 'Conveyor motor M-101', lvl: 'Level 0', addr: 'M1_CONV at O:0/0, Modbus coil 00001', desc: 'Three-phase gearmotor started by a contactor (or a VFD for speed control).', val: () => S.out.conv ? 'Running' : 'Stopped' },
+  { id: 'stack', x: 1224, y: 50, w: 32, h: 104, name: 'Stack light', lvl: 'Level 0', addr: 'O:0/8 to O:0/10', desc: 'Green: running. Amber: stopped, manual or warning. Red: high-priority alarm or E-stop; flashing red means unacknowledged.', val: () => S.stack ? [S.stack.g ? 'green' : '', S.stack.a ? 'amber' : '', S.stack.r ? 'red' : ''].filter(Boolean).join(', ') || 'all off' : '' },
+  { id: 'bin', x: INSP_X - 48, y: 372, w: 96, h: 66, name: 'Reject bin', lvl: 'Process', addr: '', desc: 'Collects bottles the vision system failed. Each reject is lost product and materials.', val: () => S.binCount + ' bottles' },
+  { id: 'case', x: 1188, y: 284, w: 88, h: 78, name: 'Shipping case', lvl: 'Process', addr: '', desc: 'Bottles that leave the line go to the customer. A defect that reaches this case is a quality escape.', val: () => S.caseCount + ' bottles, ' + S.counts.esc + ' defective' }
+];
+
+function draw() {
+  const d = isDark();
+  ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  drawBackground(d);
+  drawNetwork(d);
+  drawFillerBack(d);
+  drawCapperBack(d);
+  drawCamera(d);
+  drawPLC(d);
+  drawPuddle();
+  drawConveyor(d);
+  drawRejectBin(false, d);
+  drawKicker(d);
+  for (const b of S.bottles) if (!b.falling) {
+    const a = Math.min(1, b.age * 3) * (b.x > END_X ? Math.max(0, 1 - (b.x - END_X) / 34) : 1);
+    drawBottle(b, b.x, BELT_Y + (b.x > END_X ? (b.x - END_X) * .5 : 0), a);
+  }
+  drawNozzle(d);
+  drawCapperHead(d);
+  // front guide rail
+  ctx.fillStyle = 'rgba(175,185,195,.85)'; ctx.fillRect(140, BELT_Y - 46, END_X - 140, 3);
+  drawPE(FILL_X, S.I && S.I.pe1, 'PE-101', S.faults.pe1);
+  drawPE(CAP_X, S.I && S.I.pe2, 'PE-102');
+  drawPE(INSP_X, S.I && S.I.pe3, 'PE-103');
+  for (const b of S.bottles) if (b.falling) drawBottle(b, b.x, BELT_Y + b.yOff, 1, Math.min(.5, b.yOff / 120));
+  drawRejectBin(true, d);
+  drawCase(d);
+  drawStack();
+  // E-stop overlay
+  if (S.estopPressed) { ctx.fillStyle = 'rgba(200,16,46,.08)'; ctx.fillRect(0, 0, W, H); }
+  // hover / selected
+  for (const id of [hover, selected]) {
+    const dv = DEVICES.find(x => x.id === id); if (!dv) continue;
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = id === selected ? '#00a86b' : '#0047AB'; ctx.lineWidth = 2;
+    rr(dv.x - 3, dv.y - 3, dv.w + 6, dv.h + 6, 5); ctx.stroke(); ctx.restore();
+  }
+}
+
+function hit(e) {
+  const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  const small = DEVICES.filter(dv => x >= dv.x && x <= dv.x + dv.w && y >= dv.y && y <= dv.y + dv.h).sort((a, b) => a.w * a.h - b.w * b.h);
+  return small[0] ? small[0].id : null;
+}
+cv.addEventListener('mousemove', e => { hover = hit(e); cv.style.cursor = hover ? 'pointer' : 'default'; });
+cv.addEventListener('mouseleave', () => hover = null);
+cv.addEventListener('click', e => { selected = hit(e); renderInspector(); });
+
+function renderInspector() {
+  const el = $('#inspector'); const dv = DEVICES.find(x => x.id === selected);
+  if (!dv) { el.className = 'card inspector empty'; el.textContent = 'Select a device in the scene to see what it is, where it sits in the Purdue model, its PLC address and its live value.'; return; }
+  el.className = 'card inspector';
+  el.innerHTML = `<h3>${dv.name}</h3><div class="meta">${dv.lvl}${dv.addr ? ' · ' + dv.addr : ''}</div><p>${dv.desc}</p><div class="live" id="insLive"></div>`;
+  updInspector();
+}
+function updInspector() { const dv = DEVICES.find(x => x.id === selected); const l = $('#insLive'); if (dv && l) l.textContent = 'Live: ' + dv.val(); }
+
+/* ====================================================== */
+/*                       HMI / UI                          */
+/* ====================================================== */
+function pulse(which, label) { S.btn[which] = 0.25; logEv('op', label); }
+$('#bStart').onclick = () => { if (S.mode !== 'auto') { logEv('op', 'Start pressed in Manual: ignored (select Auto).'); return; } pulse('start', 'Operator pressed Start.'); };
+$('#bStop').onclick = () => pulse('stop', 'Operator pressed Stop.');
+$('#bReset').onclick = () => {
+  if (S.estopPressed) { logEv('op', 'Reset refused: release the E-stop first.'); return; }
+  const had = S.estopLatched || S.latch.timeout || S.latch.spill;
+  S.estopLatched = false; S.latch.timeout = false;
+  if (S.latch.spill || S.puddle > 0) { S.puddle = 0; S.latch.spill = false; }
+  logEv('op', had ? 'Operator pressed Reset: latched faults cleared, spill cleaned.' : 'Operator pressed Reset.');
+};
+$('#bEstop').onclick = () => {
+  S.estopPressed = !S.estopPressed;
+  logEv('op', S.estopPressed ? 'E-stop pressed. All outputs de-energized.' : 'E-stop released. Press Reset, then Start.');
+};
+$$('#modeSel button').forEach(b => b.onclick = () => {
+  const v = b.dataset.v; if (v === S.mode) return;
+  S.mode = v; S.plc.run = false;
+  for (const k in S.manual) S.manual[k] = false;
+  logEv('op', 'Mode selector set to ' + (v === 'auto' ? 'Auto' : 'Manual') + '.');
+});
+$('#product').onchange = e => { S.product = e.target.value; logEv('op', 'Recipe changed to ' + PRODUCTS[S.product].name + '.'); };
+$('#spFill').oninput = e => {
+  const v = +e.target.value; S.hmiFill = v;
+  if (S.spoof) { S.spoof.fill = v; } else S.sp.fill = v;
+};
+$('#spFill').onchange = e => logEv('op', 'HMI wrote SP_FILL = ' + e.target.value + ' mL.' + (S.spoof ? ' (Intercepted: the PLC did not receive it.)' : ''));
+$('#spSpeed').oninput = e => { S.sp.speed = +e.target.value; };
+$('#spTq').oninput = e => { S.sp.torque = +e.target.value; };
+$('#spTq').onchange = e => logEv('op', 'HMI wrote SP_TORQUE = ' + e.target.value + ' in-lb.');
+$('#showTags').onchange = e => showTags = e.target.checked;
+$('#infeed').onchange = e => { S.infeed = e.target.checked; logEv('op', 'Bottle infeed ' + (S.infeed ? 'on.' : 'off.')); };
+$('#refill').onclick = () => { S.hopper = 120; logEv('op', 'Cap hopper refilled.'); };
+$$('#manualBox [data-m]').forEach(b => {
+  const k = b.dataset.m, hold = b.dataset.hold;
+  const set = v => {
+    if (S.mode !== 'manual') return;
+    if (k === 'cap' && !v && S.manual.cap) finalizeTorque(S.I ? S.I.tqMeas : 0);
+    if (k === 'cap' && v && !S.manual.cap) { S.tqAct = 0; S.spin = 0; }
+    S.manual[k] = v;
+  };
+  if (hold) {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); set(true); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => set(false)));
+    b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set(true); } });
+    b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') set(false); });
+  } else b.onclick = () => set(!S.manual[k]);
+});
+$$('#simSpeed button').forEach(b => b.onclick = () => { simSpeed = +b.dataset.v; $$('#simSpeed button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+let simSpeed = 1;
+
+/* tabs */
+let activeTab = 'ladder';
+$$('[role=tab]').forEach(t => t.onclick = () => {
+  activeTab = t.dataset.tab;
+  $$('[role=tab]').forEach(x => x.setAttribute('aria-selected', x === t));
+  $$('[role=tabpanel]').forEach(p => p.hidden = p.id !== 'p-' + activeTab);
+  if (activeTab === 'trends') sizeTrend();
+});
+
+/* ---------- tags for ladder / IO ---------- */
+function tags() {
+  const I = S.I || {}, O = S.out || {}, P = S.plc;
+  return {
+    START_PB: S.btn.start > 0, STOP_PB: S.btn.stop > 0, ESTOP_OK: !!I.estopOk, AUTO_SEL: !!I.auto,
+    PE1_FILL: !!I.pe1, PE2_CAP: !!I.pe2, PE3_INSP: !!I.pe3, NOZ_DOWN: !!I.nozDown, CHUCK_DOWN: !!I.chuckDown,
+    CAP_PRESENT: !!I.capPresent, TANK_LSL: !!I.lsl, TANK_LSH: !!I.lsh, TANK_LL: !!I.ll, SPILL_LS: !!I.spill,
+    RUN: P.run, FAULT_HOLD: P.faultHold, FILL_BUSY: busy(S.fill), CAP_BUSY: busy(S.cap), INSP_BUSY: busy(S.insp),
+    INSP_FAIL: S.insp.fail, INSP_BYPASS: P.bypass,
+    M1_CONV: !!O.conv, SV1_FILL: !!O.sv1, NOZ_CYL: !!O.noz, P2_INLET: !!O.p2, CAP_ESC: !!O.capEsc, CHUCK_CYL: !!O.chuck,
+    M3_CHUCK: !!O.m3, Y_REJECT: !!O.rej,
+    ALARM_HI: S.alarms.some(a => a.active && a.p === 'High'),
+    STACK_GRN: !!(S.stack && S.stack.g), STACK_AMB: !!(S.stack && S.stack.a), STACK_RED: !!(S.stack && S.stack.r),
+    LT_TANK: S.tank.level, FT_TOT: S.fill.tot, TQ_CHUCK: I.tqMeas || 0, SP_FILL: S.sp.fill, SP_SPEED: S.sp.speed, SP_TORQUE: S.sp.torque
+  };
+}
+
+/* ---------- ladder ---------- */
+const RUNGS = [
+  { n: '000', c: 'Run latch. Start seals in through RUN; Stop, a healthy E-stop circuit, no fault hold and Auto are all required.', e: [{ t: 'OR', a: [{ t: 'NO', g: 'START_PB' }], b: [{ t: 'NO', g: 'RUN' }] }, { t: 'NC', g: 'STOP_PB' }, { t: 'NO', g: 'ESTOP_OK' }, { t: 'NC', g: 'FAULT_HOLD' }, { t: 'NO', g: 'AUTO_SEL' }], o: { t: 'OTE', g: 'RUN' } },
+  { n: '001', c: 'Conveyor runs only when every station is idle or done (indexing interlock).', e: [{ t: 'NO', g: 'RUN' }, { t: 'NC', g: 'FILL_BUSY' }, { t: 'NC', g: 'CAP_BUSY' }, { t: 'NC', g: 'INSP_BUSY' }], o: { t: 'OTE', g: 'M1_CONV' } },
+  { n: '002', c: 'Rising edge of PE-101 starts one fill cycle per bottle.', e: [{ t: 'NO', g: 'RUN' }, { t: 'P', g: 'PE1_FILL' }], o: { t: 'OTL', g: 'FILL_BUSY' } },
+  { n: '003', c: 'Open SV-101 while the nozzle is down, the tank is above low-low and the total is below setpoint.', e: [{ t: 'NO', g: 'FILL_BUSY' }, { t: 'NO', g: 'NOZ_DOWN' }, { t: 'NC', g: 'TANK_LL' }, { t: 'LES', a: 'FT_TOT', b: 'SP_FILL' }], o: { t: 'OTE', g: 'SV1_FILL' } },
+  { n: '004', c: 'Tank level control: start P-102 at the low switch, hold it on until the high switch.', e: [{ t: 'OR', a: [{ t: 'NO', g: 'TANK_LSL' }], b: [{ t: 'NO', g: 'P2_INLET' }] }, { t: 'NC', g: 'TANK_LSH' }, { t: 'NO', g: 'ESTOP_OK' }], o: { t: 'OTE', g: 'P2_INLET' } },
+  { n: '005', c: 'Rising edge of PE-102 starts one capping cycle.', e: [{ t: 'NO', g: 'RUN' }, { t: 'P', g: 'PE2_CAP' }], o: { t: 'OTL', g: 'CAP_BUSY' } },
+  { n: '006', c: 'Spin the chuck until measured torque reaches SP_TORQUE.', e: [{ t: 'NO', g: 'CAP_BUSY' }, { t: 'NO', g: 'CHUCK_DOWN' }, { t: 'LES', a: 'TQ_CHUCK', b: 'SP_TORQUE' }], o: { t: 'OTE', g: 'M3_CHUCK' } },
+  { n: '007', c: 'Fire the reject kicker on a failed inspection unless the bypass coil is set.', e: [{ t: 'NO', g: 'INSP_BUSY' }, { t: 'NO', g: 'INSP_FAIL' }, { t: 'NC', g: 'INSP_BYPASS' }], o: { t: 'OTE', g: 'Y_REJECT' } },
+  { n: '008', c: 'Red stack light on any active high-priority alarm or E-stop.', e: [{ t: 'OR', a: [{ t: 'NO', g: 'ALARM_HI' }], b: [{ t: 'NC', g: 'ESTOP_OK' }] }], o: { t: 'OTE', g: 'STACK_RED' } }
+];
+const SVG = {
+  NO: '<line class="in" x1="0" y1="13" x2="33" y2="13"/><rect class="fc" x="33" y="3" width="18" height="20"/><line class="bar" x1="33" y1="3" x2="33" y2="23"/><line class="bar" x1="51" y1="3" x2="51" y2="23"/><line class="out" x1="51" y1="13" x2="84" y2="13"/>',
+  NC: '<line class="in" x1="0" y1="13" x2="33" y2="13"/><rect class="fc" x="33" y="3" width="18" height="20"/><line class="bar" x1="33" y1="3" x2="33" y2="23"/><line class="bar" x1="51" y1="3" x2="51" y2="23"/><line class="bar" x1="36" y1="22" x2="48" y2="4"/><line class="out" x1="51" y1="13" x2="84" y2="13"/>',
+  P: '<line class="in" x1="0" y1="13" x2="33" y2="13"/><rect class="fc" x="33" y="3" width="18" height="20"/><line class="bar" x1="33" y1="3" x2="33" y2="23"/><line class="bar" x1="51" y1="3" x2="51" y2="23"/><text x="42" y="17" text-anchor="middle">P</text><line class="out" x1="51" y1="13" x2="84" y2="13"/>',
+  OTE: '<line class="in" x1="0" y1="13" x2="30" y2="13"/><path class="bar" d="M36 3 Q28 13 36 23"/><path class="bar" d="M48 3 Q56 13 48 23"/><line class="out" x1="54" y1="13" x2="84" y2="13"/>',
+  OTL: '<line class="in" x1="0" y1="13" x2="30" y2="13"/><path class="bar" d="M36 3 Q28 13 36 23"/><path class="bar" d="M48 3 Q56 13 48 23"/><text x="42" y="17" text-anchor="middle">L</text><line class="out" x1="54" y1="13" x2="84" y2="13"/>'
+};
+function elHTML(e) {
+  if (e.t === 'OR') return `<div class="branch"><div class="br">${e.a.map(elHTML).join('')}</div><div class="br">${e.b.map(elHTML).join('')}</div></div>`;
+  if (e.t === 'LES') return `<div class="el cmp"><div class="tg">LES</div><div class="wrapc"><span class="st i"></span><span class="box">${e.a} &lt; ${e.b}</span><span class="st o"></span></div><div class="tv"></div></div>`;
+  return `<div class="el"><div class="tg">${e.g}</div><svg viewBox="0 0 84 26" aria-hidden="true">${SVG[e.t]}</svg><div class="tv"></div></div>`;
+}
+function buildLadder() {
+  const L = $('#ladder'); L.innerHTML = '';
+  for (const r of RUNGS) {
+    const div = document.createElement('div'); div.className = 'rung';
+    div.innerHTML = `<div class="cm">${r.c}</div><div class="rr"><span class="rn">${r.n}</span><span class="rail"></span>${r.e.map(elHTML).join('')}<span class="wire"></span>${elHTML(r.o)}<span class="rail r"></span></div>`;
+    L.appendChild(div);
+    // attach nodes in document order
+    const nodes = [...div.querySelectorAll('.rr .el, .rr .branch')];
+    let i = 0;
+    const attach = list => { for (const e of list) { e.node = nodes[i++]; if (e.t === 'OR') { attach(e.a); attach(e.b); } } };
+    attach(r.e); r.o.node = nodes[i++];
+    r.wire = div.querySelector('.wire');
+  }
+}
+function evalEl(e, pin, T) {
+  if (e.t === 'OR') {
+    let pa = pin, pb = pin;
+    for (const x of e.a) pa = evalEl(x, pa, T);
+    for (const x of e.b) pb = evalEl(x, pb, T);
+    const out = pa || pb;
+    e.node.classList.toggle('pw', pin); e.node.classList.toggle('po', out); return out;
+  }
+  let pass = true;
+  if (e.t === 'NO' || e.t === 'P') pass = !!T[e.g];
+  else if (e.t === 'NC') pass = !T[e.g];
+  else if (e.t === 'LES') { pass = T[e.a] < T[e.b]; e.node.querySelector('.tv').textContent = Math.round(T[e.a] * 10) / 10 + ' < ' + T[e.b]; }
+  const coil = e.t === 'OTE' || e.t === 'OTL';
+  const out = pin && pass;
+  e.node.classList.toggle('pw', pin);
+  e.node.classList.toggle('cl', coil ? pin : pass);
+  e.node.classList.toggle('po', out);
+  if (!coil && e.t !== 'LES') e.node.querySelector('.tv').textContent = T[e.g] ? '1' : '0';
+  if (coil) e.node.querySelector('.tv').textContent = T[e.g] ? '1' : '0';
+  return out;
+}
+function updLadder() {
+  const T = tags();
+  for (const r of RUNGS) {
+    let p = true; for (const e of r.e) p = evalEl(e, p, T);
+    r.wire.classList.toggle('on', p);
+    evalEl(r.o, p, T);
+  }
+}
+
+/* ---------- I/O table ---------- */
+const IO = [
+  ['Discrete inputs'],
+  ['I:0/0', '10001', 'START_PB', 'DI', 'Start push button (momentary)'],
+  ['I:0/1', '10002', 'STOP_PB', 'DI', 'Stop push button'],
+  ['I:0/2', '10003', 'ESTOP_OK', 'DI', 'E-stop safety relay healthy (1 = not pressed)'],
+  ['I:0/3', '10004', 'AUTO_SEL', 'DI', 'Mode selector in Auto'],
+  ['I:0/4', '10005', 'PE1_FILL', 'DI', 'Photo-eye PE-101, bottle at filler'],
+  ['I:0/5', '10006', 'PE2_CAP', 'DI', 'Photo-eye PE-102, bottle at capper'],
+  ['I:0/6', '10007', 'PE3_INSP', 'DI', 'Photo-eye PE-103, bottle at inspection'],
+  ['I:0/7', '10008', 'NOZ_DOWN', 'DI', 'Nozzle cylinder down reed switch'],
+  ['I:0/8', '10009', 'CHUCK_DOWN', 'DI', 'Capper chuck down reed switch'],
+  ['I:0/9', '10010', 'CAP_PRESENT', 'DI', 'Cap waiting at escapement'],
+  ['I:0/10', '10011', 'TANK_LSL', 'DI', 'Tank low level switch (25%)'],
+  ['I:0/11', '10012', 'TANK_LSH', 'DI', 'Tank high level switch (85%)'],
+  ['I:0/12', '10013', 'SPILL_LS', 'DI', 'Floor leak sensor LS-104'],
+  ['Discrete outputs and coils'],
+  ['O:0/0', '00001', 'M1_CONV', 'DO', 'Conveyor motor contactor'],
+  ['O:0/1', '00002', 'SV1_FILL', 'DO', 'Fill solenoid valve SV-101'],
+  ['O:0/2', '00003', 'NOZ_CYL', 'DO', 'Nozzle cylinder extend'],
+  ['O:0/3', '00004', 'P2_INLET', 'DO', 'Tank inlet pump P-102'],
+  ['O:0/4', '00005', 'CAP_ESC', 'DO', 'Cap escapement release'],
+  ['O:0/5', '00006', 'CHUCK_CYL', 'DO', 'Capper chuck cylinder extend'],
+  ['O:0/6', '00007', 'M3_CHUCK', 'DO', 'Capper chuck motor M-103'],
+  ['O:0/7', '00008', 'Y_REJECT', 'DO', 'Reject kicker Y-105'],
+  ['B3:0/5', '00050', 'INSP_BYPASS', 'Coil', 'Inspection bypass (maintenance only)'],
+  ['Analog inputs'],
+  ['I:1/0', '30001', 'LT_TANK', 'AI', 'Tank level LT-101 (%)'],
+  ['I:1/1', '30002', 'FT_TOT', 'AI', 'Flow totalizer FT-101, current bottle (mL)'],
+  ['I:1/2', '30003', 'TQ_CHUCK', 'AI', 'Capper torque transducer (in-lb)'],
+  ['Holding registers (setpoints)'],
+  ['N7:0', '40001', 'SP_FILL', 'HR', 'Fill volume setpoint (mL)'],
+  ['N7:1', '40002', 'SP_SPEED', 'HR', 'Conveyor speed (%)'],
+  ['N7:2', '40003', 'SP_TORQUE', 'HR', 'Cap torque setpoint (in-lb)']
+];
+function buildIO() {
+  $('#ioBody').innerHTML = IO.map(r => r.length === 1 ? `<tr class="grp"><td colspan="6">${r[0]}</td></tr>` :
+    `<tr><td class="c">${r[0]}</td><td class="c">${r[1]}</td><td class="c">${r[2]}</td><td>${r[3]}</td><td data-io="${r[2]}"></td><td class="d">${r[4]}</td></tr>`).join('');
+}
+function updIO() {
+  const T = tags();
+  $$('[data-io]').forEach(td => {
+    const v = T[td.dataset.io];
+    if (typeof v === 'boolean') { td.innerHTML = `<span class="chip${v ? ' on' : ''}">${v ? 'ON' : 'OFF'}</span>`; }
+    else td.innerHTML = `<span class="vnum">${(Math.round(v * 10) / 10).toFixed(1)}</span>`;
+  });
+}
+
+/* ---------- alarms & events ---------- */
+$('#ackAll').onclick = () => { let n = 0; for (const a of S.alarms) if (!a.acked) { a.acked = true; n++; if (!a.active) a.done = true; } if (n) logEv('op', 'Operator acknowledged ' + n + ' alarm' + (n > 1 ? 's' : '') + '.'); updAlarms(); };
+function updAlarms() {
+  const list = S.alarms.filter(a => !a.done);
+  $('#alBody').innerHTML = list.length ? list.map(a => {
+    const st = a.active ? (a.acked ? 'Active, acknowledged' : 'Active, unacknowledged') : 'Cleared, unacknowledged';
+    const cls = (a.p === 'High' ? 'al-hi' : a.p === 'Medium' ? 'al-me' : 'al-lo') + (a.acked ? '' : ' al-unack') + (a.active ? ' al-act' : '');
+    return `<tr class="${cls}"><td class="c">${fmtT(a.t)}</td><td>${a.p}</td><td>${st}</td><td style="white-space:normal">${a.txt}</td></tr>`;
+  }).join('') : '<tr><td colspan="4" class="empty-msg">No alarms. The line is healthy.</td></tr>';
+  $('#evLog').innerHTML = S.events.map(e => `<div class="${e.cat}"><span class="t">${fmtT(e.t)}</span><span class="c">${{ op: 'Operator', alarm: 'Alarm', sec: 'Security', sys: 'System' }[e.cat]}</span><span>${e.msg}</span></div>`).join('');
+}
+
+/* ---------- trends ---------- */
+const tc = $('#trend'), tctx = tc.getContext('2d');
+function sizeTrend() { const r = tc.getBoundingClientRect(); const dpr = Math.min(2, window.devicePixelRatio || 1); tc.width = Math.max(1, r.width * dpr); tc.height = Math.max(1, r.height * dpr); }
+function drawTrend() {
+  if (!tc.width || tc.width < 2) sizeTrend();
+  const w = tc.width, h = tc.height, d = isDark(), pad = 30 * (w / tc.getBoundingClientRect().width || 1);
+  tctx.clearRect(0, 0, w, h);
+  tctx.strokeStyle = d ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.08)'; tctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const y = pad / 2 + (h - pad) * i / 4; tctx.beginPath(); tctx.moveTo(pad, y); tctx.lineTo(w - 8, y); tctx.stroke(); }
+  const series = [['lvl', '#0047AB', v => v / 100], ['fill', '#00a86b', v => (v - 440) / 160], ['tq', '#d08a00', v => v / 30]];
+  const n = 240, data = S.trend;
+  for (const [k, col, f] of series) {
+    tctx.strokeStyle = col; tctx.lineWidth = 2 * (w / 800 > 1 ? 1.4 : 1); tctx.beginPath(); let started = false;
+    data.forEach((p, i) => {
+      const v = p[k]; if (v == null) { started = false; return; }
+      const x = pad + (w - pad - 8) * (i + n - data.length) / (n - 1), y = pad / 2 + (h - pad) * (1 - Math.max(0, Math.min(1, f(v))));
+      if (!started) { tctx.moveTo(x, y); started = true; } else tctx.lineTo(x, y);
+    });
+    tctx.stroke();
+  }
+  // spec band for fill
+  const yb = v => pad / 2 + (h - pad) * (1 - (v - 440) / 160);
+  tctx.fillStyle = 'rgba(0,168,107,.08)'; tctx.fillRect(pad, yb(512), w - pad - 8, yb(488) - yb(512));
+  tctx.fillStyle = d ? '#9aa6b2' : '#56626e'; tctx.font = `${12 * (w / tc.getBoundingClientRect().width || 1)}px Barlow, sans-serif`;
+  tctx.fillText('now', w - 34 * (w / tc.getBoundingClientRect().width || 1), h - 6);
+  tctx.fillText('−2 min', pad, h - 6);
+}
+
+/* ---------- fault & attack lab ---------- */
+function buildLab() {
+  $('#faultList').innerHTML = Object.entries(FAULTS).map(([k, f]) => `<label class="tog"><input type="checkbox" data-f="${k}"><span><b>${f.name}</b><small>${f.sym}</small></span></label>`).join('');
+  $$('[data-f]').forEach(c => c.onchange = () => {
+    const k = c.dataset.f; S.faults[k] = c.checked;
+    logEv('sys', 'Instructor ' + (c.checked ? 'injected' : 'cleared') + ' fault: ' + FAULTS[k].name + '.');
+  });
+  $('#atkList').innerHTML = Object.entries(ATTACKS).map(([k, a]) => `<div class="atk"><span><b>${a.name}</b><small>${a.detail}</small></span><button class="btn" data-a="${k}">Launch</button></div>`).join('');
+  $$('[data-a]').forEach(b => b.onclick = () => launch(b.dataset.a));
+  $('#defList').innerHTML = Object.entries(DEFENSES).map(([k, a]) => `<label class="tog"><input type="checkbox" data-d="${k}"><span><b>${a.name}</b><small>${a.d}</small></span></label>`).join('');
+  $$('[data-d]').forEach(c => c.onchange = () => { S.def[c.dataset.d] = c.checked; logEv('sec', DEFENSES[c.dataset.d].name + (c.checked ? ' enabled.' : ' disabled.')); });
+  $('#mGuess').innerHTML = '<option value="">Choose a diagnosis…</option>' + Object.entries(FAULTS).map(([k, f]) => `<option value="f:${k}">${f.name}</option>`).join('') + Object.entries(ATTACKS).map(([k, a]) => `<option value="a:${k}">Attack: ${a.name}</option>`).join('');
+}
+function syncLabChecks() {
+  $$('[data-f]').forEach(c => { c.checked = !!S.faults[c.dataset.f] && !(S.mystery && S.mystery === 'f:' + c.dataset.f); });
+  $$('[data-d]').forEach(c => c.checked = !!S.def[c.dataset.d]);
+}
+function launch(id, silent) {
+  const a = ATTACKS[id], src = '10.10.50.23';
+  let blocked = null, msg;
+  if (S.def.fw) { blocked = 'fw'; msg = `FW-1 dropped Modbus/TCP from ${src} to PLC-1: source not on allow-list (${a.name}).`; }
+  else if (S.def.key) { blocked = 'plc'; msg = `PLC-1 refused write from ${src}: key switch in RUN, Modbus exception 01 (${a.name}).`; }
+  else if (S.def.range && a.range) { blocked = 'plc'; msg = `PLC-1 range check rejected SP_FILL = ${id === 'sp' ? 640 : 600} mL from ${src} (limits 480–520).`; }
+  S.packets.push({ t0: performance.now(), blocked });
+  if (!silent) logEv('sec', `Inbound Modbus/TCP from ${src}: ${a.detail}`);
+  setTimeout(() => {
+    if (blocked) { logEv('sec', msg); return; }
+    if (id === 'sp') S.sp.fill = 640;
+    if (id === 'bypass') S.plc.bypass = true;
+    if (id === 'spoof') { S.spoof = { fill: S.sp.fill }; S.sp.fill = 600; }
+    if (!silent) logEv('sys', 'PLC-1 accepted the write. ' + (id === 'sp' ? 'SP_FILL is now 640 mL.' : id === 'bypass' ? 'INSP_BYPASS is now ON.' : 'SP_FILL is now 600 mL; HMI-1 still shows normal values.'));
+  }, 1000);
+}
+$('#restore').onclick = () => {
+  S.sp.fill = S.hmiFill; S.plc.bypass = false; S.spoof = null;
+  if (S.mystery && S.mystery.startsWith('a:')) S.mystery = null;
+  logEv('sec', 'PLC-1 restored from known-good backup: program and recipe verified, forces cleared.');
+};
+$('#clearFaults').onclick = () => { S.faults = {}; if (S.mystery && S.mystery.startsWith('f:')) S.mystery = null; syncLabChecks(); logEv('sys', 'All equipment faults cleared.'); };
+$('#resetSim').onclick = () => {
+  const keepProduct = S.product; newState(); S.product = keepProduct;
+  $('#spFill').value = 500; $('#spSpeed').value = 60; $('#spTq').value = 16; $('#infeed').checked = true;
+  $('#mBox').hidden = true; $('#mFb').textContent = ''; $('#mFb').className = 'fb';
+  syncLabChecks();
+};
+$('#mStart').onclick = () => {
+  const pool = Object.keys(FAULTS).map(k => 'f:' + k).concat(['a:sp', 'a:bypass', 'a:spoof']);
+  S.faults = {}; S.spoof = null; S.plc.bypass = false; S.sp.fill = S.hmiFill;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  S.mystery = pick;
+  if (pick.startsWith('f:')) S.faults[pick.slice(2)] = true;
+  else { const save = { ...S.def }; S.def = { fw: false, key: false, range: false, mon: false }; launch(pick.slice(2), true); setTimeout(() => { S.def = save; }, 1100); }
+  syncLabChecks();
+  $('#mBox').hidden = false; $('#mGuess').value = ''; $('#mFb').className = 'fb'; $('#mFb').textContent = '';
+  logEv('sys', 'A mystery fault is now active. Run the line and investigate.');
+};
+$('#mSubmit').onclick = () => {
+  const g = $('#mGuess').value, fb = $('#mFb');
+  if (!S.mystery) { fb.className = 'fb no'; fb.textContent = 'No mystery fault is active. Inject one first.'; return; }
+  if (!g) { fb.className = 'fb no'; fb.textContent = 'Choose a diagnosis from the list first.'; return; }
+  const [kind, k] = S.mystery.split(':');
+  const info = kind === 'f' ? FAULTS[k] : ATTACKS[k];
+  if (g === S.mystery) {
+    fb.className = 'fb ok';
+    fb.innerHTML = `<b>Correct: ${info.name}.</b> ${kind === 'f' ? info.sym + ' Repair: ' + info.fix : info.detail + ' Recovery: restore the PLC from a known-good backup, then add a defense that would have stopped it.'}`;
+    if (kind === 'f') S.faults[k] = false; else { S.sp.fill = S.hmiFill; S.plc.bypass = false; S.spoof = null; }
+    S.mystery = null; syncLabChecks();
+    logEv('sys', 'Mystery fault diagnosed correctly: ' + info.name + '.');
+  } else {
+    fb.className = 'fb no';
+    const hint = kind === 'f'
+      ? ({ pe1: 'Watch the filler as a bottle arrives. Does PE1_FILL ever turn on?', valveClosed: 'Compare SV1_FILL with the FT-101 totalizer.', valveLeak: 'Watch the nozzle while the valve is commanded closed.', inletFail: 'Compare P2_INLET with the tank level trend.', capJam: 'Compare the hopper count with CAP_PRESENT.', tqDrift: 'Inspect the capper: compare measured and actual torque.' })[k]
+      : 'Compare what the HMI shows with the I/O table, the event log and the bottles themselves.';
+    fb.textContent = 'Not that one. ' + hint;
+  }
+};
+
+/* ---------- learn: glossary & quiz ---------- */
+const GLOSS = [
+  ['PLC', 'Programmable logic controller. A rugged computer that reads inputs, runs logic in a fast repeating scan and drives outputs.'],
+  ['HMI', 'Human-machine interface. The operator screen. It shows PLC data and writes setpoints and commands back to the PLC.'],
+  ['Photo-eye', 'A photoelectric sensor that detects an object by a change in reflected or interrupted light.'],
+  ['Solenoid valve', 'An electrically operated valve. The coil can be energized while the valve is mechanically stuck.'],
+  ['Totalizer', 'A running sum of flow. The filler stops when the total for the current bottle reaches setpoint.'],
+  ['Interlock', 'Logic that blocks an action unless safe conditions are true, such as no filling below tank low-low.'],
+  ['One-shot (P)', 'A contact that is true for a single scan on a rising edge, so one event triggers exactly one cycle.'],
+  ['Setpoint', 'A target value stored in the PLC, such as fill volume or torque. A common attack target.'],
+  ['Modbus/TCP', 'A simple industrial protocol on port 502. It has no authentication or encryption.'],
+  ['Purdue model', 'A reference architecture that layers OT from field devices (Level 0) up to enterprise IT (Levels 4–5).'],
+  ['Alarm acknowledge', 'The operator confirms they have seen an alarm. Acknowledging does not fix the cause.'],
+  ['Defense in depth', 'Layered controls, so an attacker who gets past one control is still stopped or detected by another.']
+];
+$('#gloss').innerHTML = GLOSS.map(g => `<button class="flip" aria-pressed="false"><div class="fi"><div class="f">${g[0]}</div><div class="b">${g[1]}</div></div></button>`).join('');
+$$('.flip').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
+const QUIZ = [
+  { q: 'A bottle arrives at the filler. What stops the conveyor?', o: ['The PLC reverses M-101', 'FILL_BUSY latches and opens its NC contact in rung 001', 'PE-101 is wired in series with the motor', 'The operator presses Stop'], a: 1, e: 'The rising edge of PE1_FILL latches FILL_BUSY in rung 002. Its normally closed contact in rung 001 then opens, de-energizing M1_CONV.' },
+  { q: 'Why does rung 002 use a rising-edge (P) contact for PE1_FILL?', o: ['To filter electrical noise', 'So the bottle is filled once, not again every scan while it sits under the sensor', 'Because photo-eyes only output pulses', 'To slow the conveyor'], a: 1, e: 'PE1_FILL stays ON the whole time the bottle is present. The one-shot starts exactly one cycle per bottle.' },
+  { q: 'SV1_FILL is ON, the nozzle is down, and FT-101 stays at 0 mL until a fill timeout latches. Most likely cause?', o: ['PE-101 blocked', 'Fill valve stuck closed or no product supply', 'Torque transducer drift', 'Cap chute jam'], a: 1, e: 'The PLC is commanding the valve, but no flow is measured. The command reached the coil; the process did not respond.' },
+  { q: 'The HMI shows SP_FILL 500 mL and normal fills, yet bottles are overflowing. What should you suspect and check first?', o: ['A bad trend pen color', 'HMI values are being spoofed; compare with the PLC online view and the physical product', 'The operator mis-typed the setpoint', 'The stack light is wrong'], a: 1, e: 'When the HMI disagrees with what you can physically see, trust the process and verify PLC values over an independent path.' },
+  { q: 'Which single control refuses all network writes to the PLC, no matter the value?', o: ['PLC range validation', 'Integrity monitor', 'PLC key switch in RUN', 'Alarm acknowledgment'], a: 2, e: 'Range validation only rejects out-of-range values, and the monitor only detects. The key switch blocks writes outright.' },
+  { q: 'At which Purdue level are PE-101, SV-101 and M-103?', o: ['Level 0', 'Level 1', 'Level 2', 'Level 3'], a: 0, e: 'Sensors and actuators that touch the physical process are Level 0. The PLC is Level 1 and the HMI is Level 2.' },
+  { q: 'Why does the vision system check bottles against the product spec instead of the PLC setpoint?', o: ['It is cheaper', 'An independent check catches a wrong or tampered setpoint', 'The PLC cannot share data', 'Specs change every bottle'], a: 1, e: 'If inspection trusted SP_FILL, a malicious 640 mL setpoint would look normal. Independent limits are a safety and security layer.' }
+];
+function buildQuiz() {
+  $('#quiz').innerHTML = QUIZ.map((x, i) => `<div class="q"><p>${i + 1}. ${x.q}</p>${x.o.map((o, j) => `<label><input type="radio" name="q${i}" value="${j}"><span>${o}</span></label>`).join('')}<div class="fb" id="qf${i}"></div></div>`).join('');
+  $('#qScore').textContent = '';
+}
+$('#qGrade').onclick = () => {
+  let s = 0;
+  QUIZ.forEach((x, i) => {
+    const c = document.querySelector(`input[name=q${i}]:checked`), fb = $('#qf' + i);
+    if (!c) { fb.className = 'fb no'; fb.textContent = 'Not answered. ' + x.e; return; }
+    const ok = +c.value === x.a; if (ok) s++;
+    fb.className = 'fb ' + (ok ? 'ok' : 'no'); fb.textContent = (ok ? 'Correct. ' : 'Not quite. The answer is “' + x.o[x.a] + '.” ') + x.e;
+  });
+  $('#qScore').textContent = s + ' / ' + QUIZ.length;
+};
+$('#qReset').onclick = buildQuiz;
+
+/* ---------- periodic HMI update ---------- */
+function updHMI() {
+  const I = S.I || {}, h = hmiVals();
+  let txt, dot;
+  if (S.estopPressed || S.estopLatched) { txt = S.estopPressed ? 'E-stop pressed' : 'E-stop: reset required'; dot = 'r'; }
+  else if (S.plc.faultHold) { txt = 'Faulted: reset required'; dot = 'r'; }
+  else if (S.mode === 'manual') { txt = 'Manual mode'; dot = 'a'; }
+  else if (S.plc.run) {
+    if (S.fill.st === 'WAIT') { txt = 'Held: tank low-low'; dot = 'a'; }
+    else if (S.cap.st === 'WAIT') { txt = 'Held: waiting for caps'; dot = 'a'; }
+    else if (S.out.conv) { txt = 'Running: indexing'; dot = 'g'; }
+    else { const st = [busy(S.fill) && 'filling', busy(S.cap) && 'capping', busy(S.insp) && 'inspecting'].filter(Boolean).join(', '); txt = 'Running: ' + (st || 'cycling'); dot = 'g'; }
+  } else if (busy(S.fill) || busy(S.cap) || busy(S.insp)) { txt = 'Stopping: finishing cycle'; dot = 'a'; }
+  else { txt = 'Stopped: press Start'; dot = 'a'; }
+  $('#stTxt').textContent = txt; $('#stDot').className = 'dot ' + dot;
+  const span = Math.min(60, Math.max(1, S.t));
+  $('#stBpm').textContent = (S.completions.length / span * 60).toFixed(1);
+  $('#stGood').textContent = S.counts.good; $('#stRej').textContent = S.counts.rej; $('#stEsc').textContent = S.counts.esc;
+  $('#stFill').textContent = h.lastFill == null ? '–' : Math.round(h.lastFill) + ' mL';
+  $('#stTank').textContent = Math.round(h.tank) + '%';
+  const spShown = h.sp;
+  const o = $('#oFill'); o.textContent = spShown + ' mL'; o.classList.toggle('bad', spShown < 480 || spShown > 520);
+  if (document.activeElement !== $('#spFill')) $('#spFill').value = Math.max(480, Math.min(520, spShown));
+  $('#oSpeed').textContent = S.sp.speed + '%'; $('#oTq').textContent = S.sp.torque + ' in-lb';
+  $('#bEstop').setAttribute('aria-pressed', S.estopPressed); $('#estopLbl').textContent = S.estopPressed ? 'Pressed' : 'E-stop';
+  $$('#modeSel button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.mode));
+  const man = S.mode === 'manual';
+  $$('#manualBox [data-m]').forEach(b => { b.disabled = !man; b.classList.toggle('on', !!S.manual[b.dataset.m]); });
+  $('#manNote').textContent = man ? 'Manual: the sequencers are off and you drive outputs directly. No interlocks protect you here.' : 'Switch to Manual to jog devices. Hold buttons act while pressed. Interlocks are off in Manual, so watch for spills.';
+  const unack = S.alarms.filter(a => !a.acked).length; $('#alBadge').textContent = unack || '';
+  updInspector();
+  if (activeTab === 'ladder') updLadder();
+  else if (activeTab === 'io') updIO();
+  else if (activeTab === 'alarms') updAlarms();
+  else if (activeTab === 'trends') drawTrend();
+}
+
+/* ---------- loop ---------- */
+let last = performance.now(), acc = 0, uiT = 0;
+function frame(now) {
+  let dt = Math.min(0.1, (now - last) / 1000); last = now;
+  acc += dt * simSpeed;
+  let n = 0; while (acc >= DT && n < 40) { step(); acc -= DT; n++; }
+  if (n >= 40) acc = 0;
+  draw();
+  uiT += dt; if (uiT > 0.12) { uiT = 0; updHMI(); }
+  requestAnimationFrame(frame);
+}
+
+newState();
+buildLadder(); buildIO(); buildLab(); buildQuiz();
+resize();
+requestAnimationFrame(t => { last = t; resize(); requestAnimationFrame(frame); });
+})();
+</script>
 </body>
 </html>
